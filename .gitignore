@@ -1,0 +1,10 @@
+99_Archive*/
+*.zip
+*.part_*
+*.pdf
+*.psd
+node_modules/
+.DS_Store
+Thumbs.db
+.env
+.env.*
