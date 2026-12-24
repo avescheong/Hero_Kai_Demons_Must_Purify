@@ -1,0 +1,15 @@
+{
+  "name": "demons-must-purify",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Zero-violence comic-ink roguelike kindness tower defense — play Hero Kai & 7 Guardians right in your browser.",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node --check server.js && node --check js/pacing.js && node --check js/game.js && node scripts/verify_release.js",
+    "lint": "node --check server.js && node --check js/pacing.js && node --check js/game.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

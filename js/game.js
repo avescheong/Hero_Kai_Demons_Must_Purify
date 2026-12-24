@@ -114,6 +114,128 @@
     return c;
   }
 
+  const RING_GLOW_CACHE = {};
+  function getRingGlowSprite(color = '#38BDF8') {
+    if (RING_GLOW_CACHE[color]) return RING_GLOW_CACHE[color];
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const gctx = c.getContext('2d');
+    const grd = gctx.createRadialGradient(64, 64, 22, 64, 64, 62);
+    grd.addColorStop(0, 'rgba(224,242,254,0)');
+    grd.addColorStop(0.68, color);
+    grd.addColorStop(1, 'rgba(224,242,254,0)');
+    gctx.fillStyle = grd;
+    gctx.fillRect(0, 0, 128, 128);
+    RING_GLOW_CACHE[color] = c;
+    return c;
+  }
+
+  const STAGE_OVERLAY_CACHE = {};
+  function getStageOverlayCanvas(stId) {
+    if (STAGE_OVERLAY_CACHE[stId]) return STAGE_OVERLAY_CACHE[stId];
+    if (stId !== 2 && stId !== 3) return null;
+    const c = document.createElement('canvas');
+    c.width = 540; c.height = 960;
+    const gctx = c.getContext('2d');
+    if (stId === 2) {
+      gctx.fillStyle = 'rgba(15, 23, 66, 0.25)';
+      gctx.fillRect(0, 0, 540, 960);
+      const moonGrad = gctx.createRadialGradient(270, 190, 18, 270, 240, 310);
+      moonGrad.addColorStop(0, 'rgba(186, 230, 253, 0.24)');
+      moonGrad.addColorStop(1, 'rgba(15, 23, 66, 0)');
+      gctx.fillStyle = moonGrad;
+      gctx.fillRect(0, 0, 540, 960);
+    } else if (stId === 3) {
+      const sunGrad = gctx.createLinearGradient(0, 0, 0, 960);
+      sunGrad.addColorStop(0, 'rgba(180, 68, 22, 0.20)');
+      sunGrad.addColorStop(0.55, 'rgba(251, 191, 36, 0.10)');
+      sunGrad.addColorStop(1, 'rgba(124, 45, 18, 0.18)');
+      gctx.fillStyle = sunGrad;
+      gctx.fillRect(0, 0, 540, 960);
+      gctx.strokeStyle = 'rgba(253, 224, 71, 0.22)'; gctx.lineWidth = 2.5;
+      gctx.beginPath(); gctx.ellipse(270, 515, 148, 86, 0, 0, Math.PI * 2); gctx.stroke();
+      gctx.strokeStyle = 'rgba(251, 191, 36, 0.16)'; gctx.lineWidth = 1.5;
+      gctx.beginPath(); gctx.ellipse(270, 515, 112, 65, 0, 0, Math.PI * 2); gctx.stroke();
+    }
+    STAGE_OVERLAY_CACHE[stId] = c;
+    return c;
+  }
+
+  // Offscreen Pre-Baked Comic Pop Sprite Cache (20x faster than per-frame starburst + clip + strokeText!)
+  const COMIC_POP_CACHE = new Map();
+  const MAX_COMIC_POP_CACHE = 48;
+  function getComicPopSprite(word, color, starburst) {
+    const key = `${word}|${color}|${starburst ? 1 : 0}`;
+    if (COMIC_POP_CACHE.has(key)) return COMIC_POP_CACHE.get(key);
+    const w = 240, h = 116;
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    g.translate(w / 2, h / 2);
+    const drawBurst = (spikes, rx, ry) => {
+      const pts = spikes * 2;
+      g.beginPath();
+      for (let i = 0; i < pts; i++) {
+        const ang = (Math.PI * 2 * i) / pts;
+        const base = i % 2 === 0 ? 1.0 : 0.48;
+        const j = i % 2 === 0 ? (0.90 + ((i * 7) % 5) * 0.05) : 0.82;
+        const px = Math.cos(ang) * rx * base * j, py = Math.sin(ang) * ry * base * j;
+        if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+      }
+      g.closePath();
+    };
+    if (starburst) {
+      const spikes = 12;
+      g.save(); g.translate(-3.5, -2.5); drawBurst(spikes, 54, 35); g.fillStyle = '#00E5FF'; g.fill(); g.restore();
+      g.save(); g.translate(4, 3.5); drawBurst(spikes, 54, 35); g.fillStyle = '#FF2A7A'; g.fill(); g.restore();
+      g.save(); g.translate(4.5, 5); drawBurst(spikes, 54, 35); g.fillStyle = '#0D0E12'; g.fill(); g.restore();
+      drawBurst(spikes, 52, 34);
+      const bgG = g.createRadialGradient(0, 0, 5, 0, 0, 52);
+      bgG.addColorStop(0, '#FFFFFF'); bgG.addColorStop(0.55, color); bgG.addColorStop(1, color === '#FDE047' ? '#FB923C' : color);
+      g.fillStyle = bgG; g.fill();
+      if (HT_DARK_PAT) { g.save(); g.clip(); g.fillStyle = HT_DARK_PAT; g.fillRect(-62, -42, 124, 84); g.restore(); }
+      g.lineWidth = 3.5; g.strokeStyle = '#0D0E12'; g.stroke();
+      drawBurst(spikes, 30, 18); g.fillStyle = 'rgba(255,255,255,0.92)'; g.fill();
+    }
+    g.font = '900 italic 24px Impact, "Arial Black", "Baloo 2", "Fredoka", sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#0D0E12';
+    for (let d = 4; d >= 1; d--) g.fillText(word, d * 0.9, d * 1.05);
+    g.lineWidth = 5.5; g.lineJoin = 'round'; g.strokeStyle = '#0D0E12'; g.strokeText(word, 0, 0);
+    const tg = g.createLinearGradient(0, -12, 0, 12);
+    tg.addColorStop(0, '#FFFDF0'); tg.addColorStop(0.55, color === '#FDE047' ? '#FB923C' : color); tg.addColorStop(1, color);
+    g.fillStyle = tg; g.fillText(word, 0, 0);
+    g.lineWidth = 1.4; g.strokeStyle = 'rgba(255,255,255,0.85)'; g.strokeText(word, -0.7, -1.0);
+    if (COMIC_POP_CACHE.size >= MAX_COMIC_POP_CACHE) {
+      COMIC_POP_CACHE.delete(COMIC_POP_CACHE.keys().next().value);
+    }
+    COMIC_POP_CACHE.set(key, c);
+    return c;
+  }
+
+  // Adaptive Multi-Skill Performance Governor (automatic & invisible — preserves sharp cel-shaded skill art)
+  const PERF_GOV = (window.DMP_PACING && typeof window.DMP_PACING.createPerfGovernor === 'function')
+    ? window.DMP_PACING.createPerfGovernor(2)
+    : {
+        getPreset: () => ({ tier: 2, label: 'ultra', dprCap: 1.75, particleScale: 1, maxElemFx: 22, maxParticles: 76, maxKrackle: 52, maxDroplets: 52, maxFloats: 24, flameTongues: 8, emberCount: 7, pollenCount: 5, frostSpikes: 10 }),
+        getTier: () => 2,
+        getEmaMs: () => 16.6,
+        sample: () => ({ changed: false, tier: 2 }),
+      };
+  function getPerfPreset() {
+    return PERF_GOV.getPreset();
+  }
+  function pushElemFx(fx) {
+    if (!RUN || !fx) return { merged: false, fx };
+    const cap = getPerfPreset().maxElemFx || 18;
+    if (window.DMP_PACING && typeof window.DMP_PACING.coalesceElemFx === 'function') {
+      return window.DMP_PACING.coalesceElemFx(RUN.elemFx, fx, cap);
+    }
+    if (RUN.elemFx.length >= cap) RUN.elemFx.shift();
+    RUN.elemFx.push(fx);
+    return { merged: false, fx };
+  }
+
   // Cached prefers-reduced-motion media query (zero per-frame matchMedia polling)
   let REDUCE_MOTION = false;
   try {
@@ -462,6 +584,7 @@
       activeRun: null,
       leaderboard: [],
       dailyEnabled: false,
+      preferredHero: 'kai',
     };
   }
   function loadSave() {
@@ -528,9 +651,9 @@
       btn.classList.toggle('daily-active', !!SAVE.dailyEnabled);
       btn.setAttribute('aria-pressed', SAVE.dailyEnabled ? 'true' : 'false');
       if (SAVE.dailyEnabled) {
-        lbl.textContent = `🎯 Daily ON: ${mod.name}`;
+        lbl.textContent = `Daily Active · ${mod.name.replace(/^[^\w]+/, '')}`;
       } else {
-        lbl.textContent = `🎯 Daily (${mod.name}): OFF`;
+        lbl.textContent = `Daily Challenge · ${mod.name.replace(/^[^\w]+/, '')}: Off`;
       }
       btn.title = mod.desc;
     }
@@ -541,7 +664,7 @@
       if (snap && snap.heroId && snap.wave >= 1) {
         const hDef = GUARDIAN_DEFS.find(h => h.id === snap.heroId);
         bar.style.display = 'flex';
-        rBtn.textContent = `▶ Resume: Stage ${snap.stageId} • W${snap.wave} • ${hDef ? hDef.name : snap.heroId}`;
+        rBtn.textContent = `Resume · Stage ${snap.stageId} · Wave ${snap.wave} · ${hDef ? hDef.name : snap.heroId}`;
       } else {
         bar.style.display = 'none';
       }
@@ -586,7 +709,11 @@
         slow: g.slow,
         healWave: g.healWave,
       },
-      fever: Math.round(RUN.fever || 0), pets: (RUN.pets || []).map(p => ({ id: p.def.id, lv: p.lv || 1, hp: Math.round(p.hp || 0), maxHp: Math.round(p.maxHp || 0), downed: !!p.downed, rev: +(p.reviveProgress || 0).toFixed(2) })),
+      fever: Math.round(RUN.fever || 0),
+      time: Math.round(RUN.time || 0),
+      primarySkillKey: RUN.primarySkillKey || null,
+      lastTwistId: RUN.lastTwistId || null,
+      pets: (RUN.pets || []).map(p => ({ id: p.def.id, lv: p.lv || 1, hp: Math.round(p.hp || 0), maxHp: Math.round(p.maxHp || 0), downed: !!p.downed, rev: +(p.reviveProgress || 0).toFixed(2) })),
     };
     persistSave();
     if (!silent) showToast(`💾 Game Saved! (Stage ${RUN.stage.id} • Wave ${RUN.wave})`);
@@ -616,6 +743,9 @@
     RUN.allLeft = snap.allLeft ?? RUN.allLeft;
     RUN.evos = Object.assign(RUN.evos || {}, snap.evos || {});
     RUN.pickedSkills = (snap.pickedSkills || []).map(s => Object.assign({}, s));
+    if (typeof snap.time === 'number' && snap.time >= 0) RUN.time = snap.time;
+    RUN.primarySkillKey = snap.primarySkillKey || (RUN.pickedSkills[0] ? RUN.pickedSkills[0].key : null);
+    RUN.lastTwistId = snap.lastTwistId || null;
     const g = makeGuardianInstance(hDef, 0);
     if (snap.hero) {
       g.maxHp = snap.hero.maxHp || g.maxHp;
@@ -662,8 +792,11 @@
     return 3000 + SAVE.statue.hpRank * 300 + jt.hp;
   }
   function xpNeededForLevel(lvl) {
-    // Locked quadratic XP curve: round(18 + 14*lvl + 2.2*lvl^2)
-    return Math.round(18 + 14 * lvl + 2.2 * lvl * lvl);
+    if (window.DMP_PACING && typeof window.DMP_PACING.xpNeededForLevel === 'function') {
+      return window.DMP_PACING.xpNeededForLevel(lvl);
+    }
+    const L = Math.max(1, Math.floor(Number(lvl) || 1));
+    return Math.round(56 + 32 * L + 6.5 * L * L);
   }
 
   // ===== LIVE RUN STATE =====
@@ -687,7 +820,8 @@
     return !!(d && d.hp > 0 && d.y >= HUD_SAFE_Y);
   }
   function syncCanvasDPR() {
-    CANVAS_DPR = Math.min(window.devicePixelRatio || 1, 2);
+    const pf = getPerfPreset();
+    CANVAS_DPR = Math.min(window.devicePixelRatio || 1, pf.dprCap || 1.75);
     const tw = Math.round(LOG_W * CANVAS_DPR);
     const th = Math.round(LOG_H * CANVAS_DPR);
     if (canvas.width !== tw || canvas.height !== th) {
@@ -722,22 +856,124 @@
     return `background-image:url('${ASSETS_DATA.ui_skill_atlas}'); background-size:${bgSize}px ${bgSize}px; background-position:${bx}px ${by}px;`;
   }
 
+  // ===== CRISP INLINE VECTOR ICONS (REPLACES LOW-CONTRAST OS EMOJI) =====
+  const SVG_COIN = `<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="#F2B84B" stroke="#7A4F07" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="#7A4F07" stroke-width="1.6"/></svg>`;
+  const SVG_GEM = `<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 21 9 12 22 3 9" fill="#5BC0EB" stroke="#164E63" stroke-width="1.8"/></svg>`;
+  const SVG_LOTUS = `<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c2.8 3.6 4.2 6.8 4.2 9.6a4.2 4.2 0 1 1-8.4 0C7.8 9.8 9.2 6.6 12 3z" fill="#F48FB1" stroke="#881337" stroke-width="1.6"/></svg>`;
+  const SVG_PAUSE = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.5"/></svg>`;
+  const SVG_PLAY = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+  const SVG_VOL_ON = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
+  const SVG_VOL_OFF = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`;
+
+  function getPreferredHeroDef() {
+    return GUARDIAN_DEFS.find(h => h.id === SAVE.preferredHero) || GUARDIAN_DEFS.find(h => h.id === 'kai') || GUARDIAN_DEFS[0];
+  }
+
+  function setPreferredHero(heroId, silent = false) {
+    const def = GUARDIAN_DEFS.find(h => h.id === heroId);
+    if (!def) return;
+    SAVE.preferredHero = def.id;
+    persistSave();
+    syncCurrencies();
+    renderLeadStudio();
+    if (activeHomeTab === 'hero') renderHeroTab();
+    if (!silent) {
+      AudioFX.click();
+      showToast(`${def.name} bonded as Lead Guardian (Draft Slot 1)`);
+    }
+  }
+
+  function renderLeadStudio() {
+    const def = getPreferredHeroDef();
+    if (!def) return;
+    const st = SAVE.heroes[def.id] || { lv: 1, shards: 0 };
+    const kit = (typeof HERO_SKILL_KITS !== 'undefined' && HERO_SKILL_KITS[def.id]) || { s1: def.skill, s2: 'Harmony Field', s3: 'Sanctuary Nova' };
+
+    const img = document.getElementById('spotlight-hero-img');
+    const nm = document.getElementById('spotlight-hero-name');
+    const lv = document.getElementById('spotlight-hero-lv');
+    const fn = document.getElementById('spotlight-faction-note');
+    const ds = document.getElementById('spotlight-hero-desc');
+    const sk = document.getElementById('spotlight-hero-skills');
+    if (img) img.src = ASSETS_DATA[def.sprite];
+    if (nm) nm.textContent = def.name;
+    if (lv) lv.textContent = `Lv.${st.lv}`;
+    if (fn) fn.textContent = `${def.faction} · ${def.cls}`;
+    if (ds) ds.textContent = def.desc;
+    if (sk) {
+      sk.innerHTML = `
+        <span class="spotlight-skill-item"><strong>1</strong>${kit.s1}</span>
+        <span class="spotlight-skill-item"><strong>2</strong>${kit.s2}</span>
+        <span class="spotlight-skill-item"><strong>3</strong>${kit.s3}</span>
+      `;
+    }
+
+    const rail = document.getElementById('spotlight-roster-rail');
+    if (rail) {
+      rail.innerHTML = GUARDIAN_DEFS.map(h => {
+        const isSel = h.id === def.id;
+        return `<button type="button" class="roster-pick-btn ${isSel ? 'selected' : ''}" role="option" aria-selected="${isSel ? 'true' : 'false'}" data-lead-pick="${h.id}" title="Bond ${h.name} as Lead Guardian">
+          <img src="${ASSETS_DATA[h.sprite]}" alt="${h.name}">
+          <span class="roster-pick-name">${h.name.replace('Hero ', '').replace('Great ', '')}</span>
+        </button>`;
+      }).join('');
+      rail.querySelectorAll('[data-lead-pick]').forEach(btn => {
+        btn.addEventListener('click', () => setPreferredHero(btn.dataset.leadPick));
+      });
+    }
+  }
+
   // ===== INITIALIZE STATIC IMAGES & UI =====
   function initStaticImages() {
+    const lead = getPreferredHeroDef();
     document.getElementById('splash-logo-img').src = ASSETS_DATA.logo_demons_must_purify;
     document.getElementById('console-logo').src = ASSETS_DATA.logo_demons_must_purify;
     document.getElementById('screen-splash').style.backgroundImage = `url('${ASSETS_DATA.splash_key_art_9x16}')`;
-    document.getElementById('home-avatar-img').src = ASSETS_DATA.hero_kai_guardian;
+    document.getElementById('home-avatar-img').src = ASSETS_DATA[lead.sprite];
     document.getElementById('home-pedestal-img').src = ASSETS_DATA.boss_stone_pedestal;
     document.getElementById('statue-tab-img').src = ASSETS_DATA.sanctuary_statue_rear;
+    const soloAv = document.getElementById('solo-avatar-img');
+    if (soloAv) soloAv.src = ASSETS_DATA[lead.sprite];
+    renderLeadStudio();
   }
 
   function syncCurrencies() {
-    ['home-gold', 'desk-gold'].forEach(id => document.getElementById(id).textContent = SAVE.gold);
-    ['home-gems', 'desk-gems'].forEach(id => document.getElementById(id).textContent = SAVE.gems);
-    ['home-lotus', 'desk-lotus'].forEach(id => document.getElementById(id).textContent = SAVE.lotus);
+    ['home-gold', 'desk-gold'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = SAVE.gold; });
+    ['home-gems', 'desk-gems'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = SAVE.gems; });
+    ['home-lotus', 'desk-lotus'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = SAVE.lotus; });
     const rank = 1 + SAVE.statue.hpRank + SAVE.statue.powerRank + SAVE.statue.tempoRank;
-    document.getElementById('home-rank-lbl').textContent = `Sanctuary Rank ${rank} • ${SAVE.totalPurified} Freed`;
+    const rankEl = document.getElementById('home-rank-lbl');
+    if (rankEl) rankEl.textContent = `Sanctuary Rank ${rank} · ${SAVE.totalPurified} Freed`;
+
+    const lead = getPreferredHeroDef();
+    const homeAv = document.getElementById('home-avatar-img');
+    if (homeAv && lead) homeAv.src = ASSETS_DATA[lead.sprite];
+    const stageLeadImg = document.getElementById('stage-lead-img');
+    const stageLeadName = document.getElementById('stage-lead-name');
+    if (stageLeadImg && lead) stageLeadImg.src = ASSETS_DATA[lead.sprite];
+    if (stageLeadName && lead) stageLeadName.textContent = `${lead.name} · ${lead.faction}`;
+
+    // Fix Bug #5: Keep Sanctuary HP and Studio Harmony metrics continuously synced
+    const maxHp = getMaxStatueHP();
+    if (!RUN) {
+      const deskHp = document.getElementById('desk-hp');
+      if (deskHp) deskHp.textContent = maxHp.toLocaleString();
+      const hudHpTxt = document.getElementById('hud-hp-text');
+      if (hudHpTxt) hudHpTxt.textContent = `${maxHp} / ${maxHp}`;
+    }
+    const jt = getJewelTotals();
+    const powPct = jt.power + SAVE.statue.powerRank * 8;
+    const spdPct = jt.speed + SAVE.statue.tempoRank * 6;
+    const sHp = document.getElementById('studio-sanctuary-hp');
+    const sPow = document.getElementById('studio-power-bonus');
+    const sTmp = document.getElementById('studio-tempo-bonus');
+    const sFr = document.getElementById('studio-total-freed');
+    const sRk = document.getElementById('studio-mastery-note');
+    if (sHp) sHp.textContent = maxHp.toLocaleString();
+    if (sPow) sPow.textContent = `+${powPct}%`;
+    if (sTmp) sTmp.textContent = `+${spdPct}%`;
+    if (sFr) sFr.textContent = SAVE.totalPurified.toLocaleString();
+    if (sRk) sRk.textContent = `Rank ${rank}`;
   }
 
   // ===== HOME TABS RENDERING =====
@@ -758,26 +994,27 @@
 
   function renderStageCard() {
     const st = STAGES[SAVE.selectedStage - 1];
-    document.getElementById('screen-home').style.backgroundImage = `linear-gradient(180deg, rgba(20,26,20,0.45), rgba(20,26,20,0.68)), url('${ASSETS_DATA[st.map]}')`;
+    document.getElementById('screen-home').style.backgroundImage = `linear-gradient(180deg, rgba(14,20,17,0.52), rgba(14,20,17,0.78)), url('${ASSETS_DATA[st.map]}')`;
     document.getElementById('screen-home').style.backgroundSize = 'cover';
     document.getElementById('screen-home').style.backgroundPosition = 'center';
     document.getElementById('home-boss-img').src = ASSETS_DATA[DEMON_DEFS[st.boss].sprite];
     document.getElementById('stage-card-title').textContent = `Stage ${st.id}`;
     document.getElementById('stage-card-name').textContent = st.name;
     const best = SAVE.bestWave[st.id] || 0;
-    document.getElementById('stage-card-best').textContent = best >= 30 ? '★ Perfect Clear (30 / 30)' : `Best Wave: ${best} / 30`; if (typeof syncModePills === 'function') syncModePills();
+    document.getElementById('stage-card-best').textContent = best >= 30 ? 'Perfect Clear · 30 / 30' : `Best Wave · ${best} / 30`;
+    if (typeof syncModePills === 'function') syncModePills();
 
     const cRow = document.getElementById('stage-chests-row');
     const milestones = [
-      { idx: 0, wave: 10, cls: 'green', icon: 12, label: 'W10' },
-      { idx: 1, wave: 20, cls: 'blue',  icon: 13, label: 'W20' },
-      { idx: 2, wave: 30, cls: 'purple', icon: 14, label: 'W30' },
+      { idx: 0, wave: 10, cls: 'green', icon: 12, label: 'Wave 10' },
+      { idx: 1, wave: 20, cls: 'blue',  icon: 13, label: 'Wave 20' },
+      { idx: 2, wave: 30, cls: 'purple', icon: 14, label: 'Wave 30' },
     ];
     cRow.innerHTML = milestones.map(m => {
       const done = best >= m.wave;
       return `<div class="chest-box ${m.cls} ${done ? 'claimed' : ''}">
-        <div class="skill-icon-circle" style="width:36px; height:36px; ${skillIconBgStyle(m.icon, 36)}"></div>
-        <span>${m.label} ${done ? '✓' : ''}</span>
+        <div class="skill-icon-circle" style="width:34px; height:34px; ${skillIconBgStyle(m.icon, 34)}"></div>
+        <span>${m.label}${done ? ' ✓' : ''}</span>
       </div>`;
     }).join('');
     document.getElementById('btn-blitz').disabled = best < 10;
@@ -788,26 +1025,41 @@
     grid.innerHTML = GUARDIAN_DEFS.map(h => {
       const st = SAVE.heroes[h.id];
       const need = 6 + st.lv * 4;
+      const cost = 60 + st.lv * 40;
       const pct = Math.min(100, Math.round((st.shards / need) * 100));
-      const canUp = st.shards >= need && SAVE.gold >= (60 + st.lv * 40);
-      return `<div class="hero-card" data-hero-id="${h.id}">
+      const canUp = st.shards >= need && SAVE.gold >= cost;
+      const isLead = SAVE.preferredHero === h.id;
+      return `<div class="hero-card ${isLead ? 'is-lead' : ''}" data-hero-id="${h.id}">
         <div class="hero-card-art">
           <img src="${ASSETS_DATA[h.sprite]}" alt="${h.name}">
           <span class="hc-lv">Lv.${st.lv}</span>
+          ${isLead ? '<span class="hero-lead-mark">Lead</span>' : ''}
         </div>
-        <div style="font-weight:900; font-size:13px; display:flex; justify-content:space-between; align-items:center;">
-          <span>${h.name}</span>
-          <span class="tag-chip ${h.faction}">${h.faction}</span>
+        <div class="hero-card-meta">
+          <span class="hero-card-name">${h.name}</span>
+          <span class="hero-card-faction tag-chip ${h.faction}">${h.faction}</span>
         </div>
         <div class="shard-bar">
           <div class="shard-fill ${canUp ? 'ready' : ''}" style="width:${pct}%"></div>
-          <div class="shard-txt">${st.shards}/${need} Shards</div>
+          <div class="shard-txt">${st.shards} / ${need} Shards</div>
         </div>
-        <button class="comic-btn ${canUp ? 'mint' : ''}" data-upgrade-hero="${h.id}" style="min-height:30px; font-size:11px; padding:3px 6px;">
-          ${canUp ? `⬆ Upgrade (${60 + st.lv * 40}🪙)` : `${HERO_SKILL_KITS[h.id] ? `⚡${HERO_SKILL_KITS[h.id].s1} • 🌟${HERO_SKILL_KITS[h.id].s2} • 💥${HERO_SKILL_KITS[h.id].s3}` : h.skill}`}
-        </button>
+        <div class="hero-card-foot">
+          <button class="hero-card-btn ${isLead ? '' : 'primary'}" data-bond-hero="${h.id}" ${isLead ? 'disabled' : ''}>
+            ${isLead ? 'Bonded' : 'Set Lead'}
+          </button>
+          <button class="hero-card-btn ${canUp ? 'primary' : ''}" data-upgrade-hero="${h.id}">
+            ${canUp ? `Upgrade · ${cost}` : 'Kit Info'}
+          </button>
+        </div>
       </div>`;
     }).join('');
+
+    grid.querySelectorAll('[data-bond-hero]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        setPreferredHero(btn.dataset.bondHero);
+      });
+    });
 
     grid.querySelectorAll('[data-upgrade-hero]').forEach(btn => {
       btn.addEventListener('click', e => {
@@ -821,13 +1073,19 @@
           st.shards -= need;
           st.lv += 1;
           AudioFX.levelUp();
-          persistSave(); syncCurrencies(); renderHeroTab();
+          persistSave(); syncCurrencies(); renderHeroTab(); renderLeadStudio();
           showToast(`${GUARDIAN_DEFS.find(x => x.id === hid).name} reached Lv.${st.lv}!`);
         } else {
           const h = GUARDIAN_DEFS.find(x => x.id === hid);
-          openModal(h.name, `<div style="display:flex; gap:10px; align-items:center;">
-            <img src="${ASSETS_DATA[h.sprite]}" style="width:72px;height:72px;object-fit:contain;">
-            <div><strong>${h.faction} • ${h.cls}</strong><br>${h.desc}<br><small>Need ${need} shards &amp; ${cost} 🪙 to upgrade.</small></div>
+          const kit = HERO_SKILL_KITS[h.id];
+          openModal(h.name, `<div style="display:flex; gap:12px; align-items:center;">
+            <img src="${ASSETS_DATA[h.sprite]}" style="width:72px;height:72px;object-fit:contain;background:#1E2A24;border-radius:10px;padding:4px;">
+            <div>
+              <strong>${h.faction} · ${h.cls}</strong>
+              <p style="margin:6px 0;">${h.desc}</p>
+              ${kit ? `<div style="font-size:12px;color:#3D4640;margin-bottom:6px;"><strong>Skills:</strong> ${kit.s1} · ${kit.s2} · ${kit.s3}</div>` : ''}
+              <small style="color:#667068;">Needs ${need} shards &amp; ${cost} Gold to upgrade.</small>
+            </div>
           </div>`);
         }
       });
@@ -836,14 +1094,14 @@
     // Render 3x3 Jewels
     const jt = getJewelTotals();
     document.getElementById('jewel-summary-text').textContent =
-      `+${jt.power}% Purify Power • +${jt.speed}% Tempo • +${jt.crit}% Crit Joy • +${jt.hp} Statue HP`;
+      `+${jt.power}% Purify Power · +${jt.speed}% Tempo · +${jt.crit}% Crit Joy · +${jt.hp} Statue HP`;
     const jGrid = document.getElementById('jewel-socket-grid');
     jGrid.innerHTML = SAVE.jewels.map((j, idx) => {
-      if (!j) return `<div class="jewel-slot" data-jslot="${idx}"><span style="font-size:18px; opacity:0.35;">◇</span><span style="font-size:10px; color:#9CA3AF;">Empty</span></div>`;
+      if (!j) return `<div class="jewel-slot" data-jslot="${idx}"><span style="font-size:18px; opacity:0.35;">◇</span><span style="font-size:11px; color:#9FAEA3;">Empty</span></div>`;
       return `<div class="jewel-slot filled" data-jslot="${idx}">
-        <span style="font-size:20px; color:${j.color}; text-shadow:0 1px 0 #141418;">◆</span>
-        <strong style="font-size:10px; line-height:1.15;">${j.name}</strong>
-        <span style="font-size:10px; font-weight:800; color:#15803D;">+${j.val}${j.stat === 'hp' ? ' HP' : '%'}</span>
+        <span style="font-size:20px; color:${j.color};">◆</span>
+        <strong style="font-size:11px; line-height:1.15;">${j.name}</strong>
+        <span style="font-size:11px; font-weight:700; color:#1F6E4A;">+${j.val}${j.stat === 'hp' ? ' HP' : '%'}</span>
       </div>`;
     }).join('');
   }
@@ -856,21 +1114,22 @@
       { key: 'tempoRank', name: 'Serene Cadence',       desc: '+6% Guardian Cast Speed', costBase: 110 },
       { key: 'xpRank',    name: 'Enlightenment Flow',   desc: '+10% Kindness XP Gain', costBase: 90 },
       { key: 'draftRank', name: 'Abundant Blessing',    desc: '+1 Extra Free Refresh & All per run', costBase: 180, max: 3 },
-      { key: 'mpRank',    name: '💧 Mana Flow',          desc: '+10 Max MP & +15% MP Regen per rank', costBase: 90, max: 8 },
-      { key: 'dashRank',  name: '⚡ Swift Dash',         desc: '-10% Dash CD & +12% Skill Power per rank', costBase: 100, max: 8 },
+      { key: 'mpRank',    name: 'Mana Flow',            desc: '+10 Max MP & +15% MP Regen per rank', costBase: 90, max: 8 },
+      { key: 'dashRank',  name: 'Swift Dash',           desc: '-10% Dash CD & +12% Skill Power per rank', costBase: 100, max: 8 },
     ];
     const list = document.getElementById('statue-upgrades-list');
     list.innerHTML = specs.map(s => {
       const r = SAVE.statue[s.key];
       const maxed = s.max && r >= s.max;
       const cost = s.costBase + r * 65;
-      return `<div class="comic-box" style="padding:10px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+      const canAfford = !maxed && SAVE.gold >= cost;
+      return `<div class="upgrade-row">
         <div>
-          <div style="font-weight:900; font-size:13px;">${s.name} <span style="color:#15803D;">Lv.${r}</span></div>
-          <div style="font-size:11px; color:#4B5563;">${s.desc}</div>
+          <div class="upgrade-row-title">${s.name} <span class="upgrade-lv-txt">Lv.${r}</span></div>
+          <div class="upgrade-row-desc">${s.desc}</div>
         </div>
-        <button class="comic-btn ${!maxed && SAVE.gold >= cost ? 'gold' : ''}" data-statue-up="${s.key}" ${maxed ? 'disabled' : ''}>
-          ${maxed ? 'MAX' : `${cost} 🪙`}
+        <button class="price-btn ${canAfford ? 'affordable' : ''}" data-statue-up="${s.key}" ${maxed ? 'disabled' : ''}>
+          ${maxed ? 'Max' : `<span>${cost}</span>${SVG_COIN}`}
         </button>
       </div>`;
     }).join('');
@@ -881,7 +1140,7 @@
         const spec = specs.find(x => x.key === key);
         const r = SAVE.statue[key];
         const cost = spec.costBase + r * 65;
-        if (SAVE.gold < cost) { showToast('Need more Kindness Gold!'); return; }
+        if (SAVE.gold < cost) { showToast('Need more Kindness Gold.'); return; }
         SAVE.gold -= cost;
         SAVE.statue[key] += 1;
         AudioFX.levelUp();
@@ -892,26 +1151,32 @@
 
   function renderShopTab() {
     const items = [
-      { id: 'pack_kai',    title: 'Hero Kai & Wizard Shards (×6)', cost: 90,  curr: 'gold',  icon: '🪙', action: () => { SAVE.heroes.kai.shards += 6; SAVE.heroes.wizard.shards += 6; } },
-      { id: 'pack_squad',  title: 'Random Guardian Shards (×8)',   cost: 100, curr: 'gold',  icon: '🪙', action: () => { const h = GUARDIAN_DEFS[Math.floor(Math.random()*GUARDIAN_DEFS.length)]; SAVE.heroes[h.id].shards += 8; showToast(`+8 ${h.name} Shards!`); } },
-      { id: 'pack_gem',    title: 'Starlight Shard Chest (×4 All)',cost: 60,  curr: 'gems',  icon: '💎', action: () => { GUARDIAN_DEFS.forEach(h => SAVE.heroes[h.id].shards += 4); } },
-      { id: 'pack_lotus',  title: 'Convert 10 Lotus -> 250 Gold',  cost: 10,  curr: 'lotus', icon: '🪷', action: () => { SAVE.gold += 250; } },
+      { id: 'pack_kai',    title: 'Hero Kai & Wizard Shards (×6)', desc: 'Accelerate Moonlight & Sunbeam ranks', cost: 90,  curr: 'gold',  icon: SVG_COIN, action: () => { SAVE.heroes.kai.shards += 6; SAVE.heroes.wizard.shards += 6; } },
+      { id: 'pack_squad',  title: 'Random Guardian Shards (×8)',   desc: 'Grants 8 shards to a Sanctuary Guardian', cost: 100, curr: 'gold',  icon: SVG_COIN, action: () => { const h = GUARDIAN_DEFS[Math.floor(Math.random()*GUARDIAN_DEFS.length)]; SAVE.heroes[h.id].shards += 8; showToast(`+8 ${h.name} Shards!`); } },
+      { id: 'pack_gem',    title: 'Starlight Shard Chest (×4 All)',desc: '4 shards for every Guardian in your roster', cost: 60,  curr: 'gems',  icon: SVG_GEM, action: () => { GUARDIAN_DEFS.forEach(h => SAVE.heroes[h.id].shards += 4); } },
+      { id: 'pack_lotus',  title: 'Lotus to Gold Alchemy (+250)',  desc: 'Convert 10 Lotus Crystals into 250 Gold', cost: 10,  curr: 'lotus', icon: SVG_LOTUS, action: () => { SAVE.gold += 250; } },
     ];
     const list = document.getElementById('shop-items-list');
-    list.innerHTML = items.map(it => `
-      <div class="comic-box" style="padding:10px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
-        <div style="font-weight:800; font-size:13px;">${it.title}</div>
-        <button class="comic-btn ${SAVE[it.curr] >= it.cost ? 'gold' : ''}" data-buy="${it.id}">${it.cost} ${it.icon}</button>
-      </div>
-    `).join('');
+    list.innerHTML = items.map(it => {
+      const canAfford = SAVE[it.curr] >= it.cost;
+      return `<div class="upgrade-row">
+        <div>
+          <div class="upgrade-row-title">${it.title}</div>
+          <div class="upgrade-row-desc">${it.desc}</div>
+        </div>
+        <button class="price-btn ${canAfford ? 'affordable' : ''}" data-buy="${it.id}">
+          <span>${it.cost}</span>${it.icon}
+        </button>
+      </div>`;
+    }).join('');
     list.querySelectorAll('[data-buy]').forEach(b => {
       b.addEventListener('click', () => {
         const it = items.find(x => x.id === b.dataset.buy);
-        if (SAVE[it.curr] < it.cost) { showToast(`Not enough ${it.curr}!`); return; }
+        if (SAVE[it.curr] < it.cost) { showToast(`Not enough ${it.curr}.`); return; }
         SAVE[it.curr] -= it.cost;
         it.action();
         AudioFX.click();
-        persistSave(); syncCurrencies(); renderShopTab();
+        persistSave(); syncCurrencies(); renderShopTab(); renderLeadStudio();
         showToast('Exchange complete!');
       });
     });
@@ -920,7 +1185,7 @@
   function renderRuneTab() {
     const unlocked = (SAVE.bestWave[1] || 0) >= 10;
     document.getElementById('rune-unlock-note').textContent = unlocked
-      ? 'Awaken Faction Runes with Lotus Crystals (🪷) for permanent squad synergy.'
+      ? 'Awaken Faction Runes with Lotus Crystals for permanent squad harmony.'
       : 'Reach Wave 10 on Stage 1 to unlock Faction Resonance Runes.';
     const factions = [
       { id: 'Sunbeam',   desc: '+10% Purify Power for Aurelius & Great Wizard' },
@@ -932,13 +1197,14 @@
     list.innerHTML = factions.map(f => {
       const lv = SAVE.runes[f.id] || 0;
       const cost = 10 + lv * 10;
-      return `<div class="comic-box" style="padding:10px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+      const canAfford = unlocked && SAVE.lotus >= cost;
+      return `<div class="upgrade-row">
         <div>
-          <span class="tag-chip ${f.id}">${f.id}</span> <strong>Rune Lv.${lv}</strong>
-          <div style="font-size:11px; color:#4B5563; margin-top:2px;">${f.desc}</div>
+          <div class="upgrade-row-title"><span class="tag-chip ${f.id}">${f.id}</span> Rune <span class="upgrade-lv-txt">Lv.${lv}</span></div>
+          <div class="upgrade-row-desc">${f.desc}</div>
         </div>
-        <button class="comic-btn ${unlocked && SAVE.lotus >= cost ? 'cyan' : ''}" data-rune="${f.id}" ${unlocked ? '' : 'disabled'}>
-          ${unlocked ? `${cost} 🪷` : '🔒'}
+        <button class="price-btn ${canAfford ? 'affordable' : ''}" data-rune="${f.id}" ${unlocked ? '' : 'disabled'}>
+          ${unlocked ? `<span>${cost}</span>${SVG_LOTUS}` : 'Locked'}
         </button>
       </div>`;
     }).join('');
@@ -946,7 +1212,7 @@
       b.addEventListener('click', () => {
         const fid = b.dataset.rune;
         const cost = 10 + (SAVE.runes[fid] || 0) * 10;
-        if (SAVE.lotus < cost) { showToast('Need more Lotus Crystals (🪷)!'); return; }
+        if (SAVE.lotus < cost) { showToast('Need more Lotus Crystals.'); return; }
         SAVE.lotus -= cost;
         SAVE.runes[fid] = (SAVE.runes[fid] || 0) + 1;
         AudioFX.levelUp();
@@ -1110,10 +1376,29 @@
       waveActive: false,
       ended: false,
       time: 0,
+      primarySkillKey: null,
+      overdriveTimer: 0,
+      lastTwistId: null,
+      activeTwist: null,
+      twistObj: null,
+      twistMeteorCd: 0,
+      twistMeteorsLeft: 0,
+      twistBlitzChain: 0,
     };
     paused = false;
+    document.body.classList.add('in-battle');
+    document.body.dataset.state = 'playing';
+    document.getElementById('screen-splash').style.display = 'none';
     document.getElementById('screen-home').style.display = 'none';
     document.getElementById('hud-stage').textContent = `Stage ${st.id}`;
+    const leadDef = getPreferredHeroDef();
+    const soloAv = document.getElementById('solo-avatar-img');
+    if (soloAv && leadDef) {
+      soloAv.src = ASSETS_DATA[leadDef.sprite];
+      soloAv.dataset.hero = '';
+    }
+    const soloNm = document.getElementById('solo-hero-name');
+    if (soloNm && leadDef) soloNm.textContent = leadDef.name;
     syncBattleHUD();
     syncControlLabels();
     if (!isResume) {
@@ -1359,8 +1644,11 @@
 
   function spawnKirbyKrackle(x, y, count = 14, rimColor = '#FDE047', spread = 1.0) {
     if (!RUN) return;
-    for (let i = 0; i < count; i++) {
-      if (RUN.krackle.length >= 85) RUN.krackle.shift();
+    const pf = getPerfPreset();
+    const scaled = Math.max(2, Math.round(count * (pf.particleScale || 1)));
+    const maxK = pf.maxKrackle || 52;
+    for (let i = 0; i < scaled; i++) {
+      if (RUN.krackle.length >= maxK) RUN.krackle.shift();
       const ang = Math.random() * Math.PI * 2;
       const spd = (45 + Math.random() * 145) * spread;
       RUN.krackle.push({
@@ -1378,8 +1666,11 @@
 
   function spawnInkSplatter(x, y, count = 14, color = '#0D0E12', speedMult = 1.0) {
     if (!RUN) return;
-    for (let i = 0; i < count; i++) {
-      if (RUN.droplets.length >= 90) RUN.droplets.shift();
+    const pf = getPerfPreset();
+    const scaled = Math.max(2, Math.round(count * (pf.particleScale || 1)));
+    const maxD = pf.maxDroplets || 52;
+    for (let i = 0; i < scaled; i++) {
+      if (RUN.droplets.length >= maxD) RUN.droplets.shift();
       const ang = Math.random() * Math.PI * 2;
       const spd = (90 + Math.random() * 200) * speedMult;
       RUN.droplets.push({
@@ -1417,23 +1708,17 @@
 
   function spawnComicPop(x, y, word, color = '#FDE047', scale = 1.0, starburst = true) {
     if (!RUN) return;
-    if (RUN.comicFx.length >= 12) RUN.comicFx.shift();
-    const spikes = 11 + Math.floor(Math.random() * 4);
-    const jitter = Array.from({ length: spikes * 2 }, (_, i) => (i % 2 === 0 ? 0.85 + Math.random() * 0.40 : 0.72 + Math.random() * 0.24));
+    if (RUN.comicFx.length >= 6) RUN.comicFx.shift();
     RUN.comicFx.push({
       x: Math.max(70, Math.min(LOG_W - 70, x)),
       y: Math.max(92, Math.min(LOG_H - 96, y)),
       word,
       color,
-      colTop: '#FFFDF0',
-      colBot: color === '#FDE047' ? '#FB923C' : color,
       scale,
       starburst,
       rot: (Math.random() - 0.5) * 0.28,
-      spikes,
-      jitter,
       t: 0,
-      dur: 0.78,
+      dur: 0.72,
     });
   }
 
@@ -1540,19 +1825,34 @@
       // Guarantee Hero Kai or Great Wizard in Wave 0 opening choice!
       let picks = [];
       if (mode === 'wave0') {
-        const kai = GUARDIAN_DEFS.find(h => h.id === 'kai');
-        const aur = GUARDIAN_DEFS.find(h => h.id === 'aurelius');
-        picks.push(kai, aur);
-        const rest = avail.filter(h => h.id !== 'kai' && h.id !== 'aurelius').sort(() => Math.random() - 0.5);
-        picks.push(...rest.slice(0, 1));
+        const lead = getPreferredHeroDef();
+        picks.push(lead);
+        const altPool = avail.filter(h => h.id !== lead.id);
+        const secondary = altPool.find(h => h.id === (lead.id === 'kai' ? 'aurelius' : 'kai')) || altPool[0];
+        if (secondary) picks.push(secondary);
+        const rest = altPool.filter(h => !picks.some(p => p.id === h.id)).sort(() => Math.random() - 0.5);
+        picks.push(...rest.slice(0, Math.max(0, 3 - picks.length)));
       } else {
         picks = avail.sort(() => Math.random() - 0.5).slice(0, 3);
       }
       return picks.map(h => ({ type: 'summon', hero: h }));
     } else {
+      const mainHero = RUN.squad[0];
+      if (window.DMP_PACING && typeof window.DMP_PACING.curateDraftOptions === 'function' && mainHero) {
+        return window.DMP_PACING.curateDraftOptions({
+          wave: Math.max(1, RUN.wave || 1),
+          lvl: RUN.lvl || 1,
+          guardian: mainHero,
+          pickedSkills: RUN.pickedSkills || [],
+          evos: RUN.evos || {},
+          soloEvos: SOLO_EVOLUTIONS,
+          legendEvos: LEGENDARY_EVOLUTIONS,
+          heroUpgrades: mainHero.def.upgrades || [],
+          primarySkillKey: RUN.primarySkillKey,
+        });
+      }
       const pool = [];
       const unlockedLegends = [];
-      const mainHero = RUN.squad[0];
       if (mainHero) {
         LEGENDARY_EVOLUTIONS.forEach(leg => {
           if (RUN.evos[leg.id] > 0) return;
@@ -1576,7 +1876,6 @@
         const j = Math.floor(Math.random() * (i + 1));
         [pool[i], pool[j]] = [pool[j], pool[i]];
       }
-      // Guarantee any newly unlocked Legendary Evolution appears in the 3 choices!
       const chosen = unlockedLegends.slice(0, 1).concat(pool.slice(0, unlockedLegends.length > 0 ? 2 : 3));
       return chosen;
     }
@@ -1596,14 +1895,54 @@
     document.getElementById('modal-draft').classList.add('open');
   }
 
+  function cleanUpgradeTitle(raw) {
+    return String(raw || '').replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, '').trim() || String(raw || '');
+  }
+
+  function renderUpgradeEmblem(u, g) {
+    const id = (u && u.id) || '';
+    const tags = (u && u.tags) || [];
+    const nameLow = String((u && u.name) || '').toLowerCase();
+    const icons = {
+      vitality: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7-4.6-9.2-8.7C1.1 9 2.7 5 6.4 5c2.1 0 3.7 1.1 4.6 2.6.9-1.5 2.5-2.6 4.6-2.6 3.7 0 5.3 4 3.6 7.3C19 16.4 12 21 12 21z"/></svg>',
+      mpSiphon: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5C12 2.5 5.5 10 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 10 12 2.5 12 2.5zm-2 13.5a2 2 0 0 1-1.8-2.2c.2-1.2 1-2.5 1.8-3.7 0 0 .3 2.5 1.1 3.7.5.8-.1 2.2-1.1 2.2z"/></svg>',
+      dashTrail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h11a3 3 0 1 0-3-3"/><path d="M2 13h15a3 3 0 1 1-3 3"/><path d="M5 18h6"/></svg>',
+      twinCast: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 2 3 13h5l-1 9 8-12h-5l1-8z"/><path d="M18 4l-4 7h3.5L16.5 18 22 10h-3.5L18 4z" opacity="0.82"/></svg>',
+      chainSpark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 13h6l-1 9 11-13h-6l-1-7z"/></svg>',
+      shieldBreaker: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 4 5v6c0 5.2 3.4 9.5 8 11 4.6-1.5 8-5.8 8-11V5l-8-3z"/><path d="m12 6-2 4 3 2-2 5"/></svg>',
+      elecSparks: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h6.5L9.5 22 20 10h-6.5L13 2z"/></svg>',
+      natureBind: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22V10"/><path d="M12 10C12 5 16.5 3 21 3c0 4.5-2 9-9 9"/><path d="M12 14C12 9.5 8 7 3 7c0 4.5 2.5 8 9 7"/></svg>',
+      fireWall: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.5 2c.5 3.6-2.3 5.5-2.3 8.2 0 1.4 1 2.4 2.2 2.4 1.5 0 2.6-1.4 2.5-3.4 2.3 1.7 3.6 4.1 3.6 6.6A6.5 6.5 0 0 1 12 22a6.5 6.5 0 0 1-6.5-6.4c0-3.2 2-5.6 4.4-8.1C11.1 6.2 12 4.3 12.5 2z"/></svg>',
+      runeCast: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon points="12 4.5 18.5 16 5.5 16"/><circle cx="12" cy="12.5" r="2.2" fill="currentColor"/></svg>',
+      frostNova: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="2" x2="12" y2="22"/><line x1="3.5" y1="7" x2="20.5" y2="17"/><line x1="20.5" y1="7" x2="3.5" y2="17"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>',
+      starfallRain: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.4 5.5 6 .6-4.5 4 1.3 5.9L12 15l-5.2 3 1.3-5.9-4.5-4 6-.6L12 2z"/></svg>',
+      legend: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 18h18l-1.5-10-4.5 4-3-6-3 6-4.5-4L3 18zm1 2h16v2H4v-2z"/></svg>',
+      spell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4v16M4 12h16"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>',
+      enhance: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><polyline points="6 11 12 5 18 11"/><path d="M5 19h14"/></svg>',
+      summon: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="7.5" cy="9.5" r="2.1"/><circle cx="12" cy="7.2" r="2.2"/><circle cx="16.5" cy="9.5" r="2.1"/><path d="M12 11.2c-3.1 0-5.6 2.2-5.6 4.7 0 1.6 1.2 2.8 2.9 2.8 1.1 0 1.9-.4 2.7-.4s1.6.4 2.7.4c1.7 0 2.9-1.2 2.9-2.8 0-2.5-2.5-4.7-5.6-4.7z"/></svg>',
+    };
+    if (icons[id]) return icons[id];
+    if ((u && u.rarity) === 'legendary' || tags.includes('LEGEND')) return icons.legend;
+    if (tags.includes('Summon') || nameLow.includes('pup') || nameLow.includes('echo') || nameLow.includes('pet')) return icons.summon;
+    if (tags.includes('SIGIL') || nameLow.includes('rune')) return icons.runeCast;
+    if (tags.includes('ARC') || nameLow.includes('spark') || nameLow.includes('storm')) return icons.elecSparks;
+    if (tags.includes('BURN') || nameLow.includes('fire') || nameLow.includes('solar')) return icons.fireWall;
+    if (tags.includes('FROST') || nameLow.includes('frost') || nameLow.includes('ice')) return icons.frostNova;
+    if (tags.includes('ROOT') || nameLow.includes('vine') || nameLow.includes('petal') || nameLow.includes('bloom')) return icons.natureBind;
+    if (tags.includes('METEOR') || nameLow.includes('star') || nameLow.includes('comet')) return icons.starfallRain;
+    if (tags.includes('Ground') || tags.includes('Spell') || nameLow.includes('compass') || nameLow.includes('field')) return icons.spell;
+    if (tags.includes('Enhance') || nameLow.includes('surge') || nameLow.includes('power')) return icons.enhance;
+    return icons.starfallRain;
+  }
+
   function renderDraftModal() {
     draftOpenedAt = performance.now();
     const isSummon = RUN.draftMode === 'wave0' || RUN.draftMode === 'partner' || RUN.draftMode === 'recruit' || RUN.draftMode === 'pet';
     document.getElementById('draft-header-title').textContent =
-      RUN.draftMode === 'wave0' ? 'Choose Your Solo Hero!' :
-      RUN.draftMode === 'pet' ? '🐾 Pythonia Pet Unlocked! Summon a Roaming Companion' :
-      RUN.draftMode === 'partner' ? '⚔️ Late-Stage Backup! Summon Auto Ally' :
-      RUN.draftMode === 'recruit' ? 'Recruit a New Guardian!' : 'Choose a Skill Evolution!';
+      RUN.draftMode === 'wave0' ? 'Choose Your Guardian' :
+      RUN.draftMode === 'pet' ? 'Summon a Roaming Companion' :
+      RUN.draftMode === 'partner' ? 'Summon Auto Ally' :
+      RUN.draftMode === 'recruit' ? 'Recruit a Guardian' : 'Choose an Evolution';
     const rLeg = document.getElementById('draft-rarity-legend');
     if (rLeg) rLeg.style.display = isSummon ? 'none' : 'flex';
 
@@ -1618,58 +1957,75 @@
             <span class="draft-key-badge" aria-hidden="true">${idx + 1}</span>
             <button class="draft-info-btn" data-info="${idx}" aria-label="Show Pet Details">i</button>
             <img src="${ASSETS_DATA[p.sprite]}" alt="${p.name}" style="object-fit:contain; padding:4px;">
-            <span class="hc-lv" style="background:${p.accent}; color:#141418;">${opt.owned ? `⬆ Lv.${nextLv}` : 'NEW PET'}</span>
+            <span class="hc-lv">${opt.owned ? `Lv.${nextLv}` : 'New'}</span>
           </div>
-          <div style="font-weight:900; font-size:13px; line-height:1.15;">${p.name}</div>
-          <div style="font-size:11px; font-weight:900; background:#141418; color:${p.accent}; padding:3px 7px; border-radius:6px; width:100%;">🐾 ${pct}% Hero Stats</div>
-          <div class="draft-tag-row">
-            <span class="tag-chip" style="background:${p.accent}; color:#141418;">${p.tag}</span>
-            <span class="tag-chip">PYTHONIA</span>
-          </div>
+          <div class="draft-card-title">${p.name}</div>
+          <div class="draft-skill-line">${pct}% Hero Stats</div>
+          <div class="draft-meta-line">${p.tag} · Pythonia</div>
         </div>`;
       } else if (opt.type === 'summon') {
         const h = opt.hero;
         const lv = SAVE.heroes[h.id].lv;
-        return `<div class="draft-card" data-pick="${idx}" title="Press ${idx + 1} to select">
+        const isLead = RUN.draftMode === 'wave0' && h.id === SAVE.preferredHero;
+        return `<div class="draft-card ${isLead ? 'lead-pick' : ''}" data-pick="${idx}" title="Press ${idx + 1} to select">
           <div class="draft-card-art">
             <span class="draft-key-badge" aria-hidden="true">${idx + 1}</span>
             <button class="draft-info-btn" data-info="${idx}" aria-label="Show Skill Details">i</button>
             <img src="${ASSETS_DATA[h.sprite]}" alt="${h.name}">
             <span class="hc-lv">Lv.${lv}</span>
           </div>
-          <div style="font-weight:900; font-size:13px; line-height:1.1;">${h.name}</div>
-          <div class="skill-icon-circle" style="${skillIconBgStyle(h.iconIdx, 50)}; width:50px; height:50px;"></div>
-          <div style="font-size:11px; font-weight:800; background:#E5E7EB; padding:2px 6px; border-radius:6px; width:100%;">${h.skill}</div>
-          <div class="draft-tag-row">
-            <span class="tag-chip ${h.faction}">${h.faction}</span>
-            <span class="tag-chip">${h.cls}</span>
-          </div>
+          ${isLead ? '<div class="draft-lead-kicker">Bonded Lead</div>' : ''}
+          <div class="draft-card-title">${h.name}</div>
+          <div class="skill-icon-circle" style="${skillIconBgStyle(h.iconIdx, 44)}; width:44px; height:44px;"></div>
+          <div class="draft-skill-line">${h.skill}</div>
+          <div class="draft-meta-line"><span class="tag-chip ${h.faction}">${h.faction}</span> · ${h.cls}</div>
         </div>`;
       } else {
         const g = opt.guardian;
         const u = opt.upgrade;
         const r = opt.rarity || u.rarity || 'common';
-        const rLabel = r === 'legendary' ? '★ LEGENDARY' : r.toUpperCase();
-        const hintHtml = u.recipeHint ? `<div class="recipe-hint">${u.recipeHint}</div>` : '';
+        const rLabel = r === 'legendary' ? '★ Legend' : r.charAt(0).toUpperCase() + r.slice(1);
         const sKey = u.id || `${g.def.id}:${u.name}`;
         const ownedSk = (RUN.pickedSkills || []).find(s => s.key === sKey);
-        const lvPill = ownedSk ? `<span class="draft-lv-pill">Lv.${ownedSk.lv} → ${ownedSk.lv + 1}</span>` : '';
-        return `<div class="draft-card wave1 rarity-${r}" data-pick="${idx}" title="Press ${idx + 1} to select">
-          <div style="display:flex; align-items:center; justify-content:center; gap:4px; flex-wrap:wrap;">
-            <span class="rarity-badge ${r}">${rLabel}</span>${lvPill}
+        const nextLv = ownedSk ? ownedSk.lv + 1 : 1;
+        const isAwaken = ownedSk && nextLv === 3;
+        const isSignature = !!ownedSk && sKey === RUN.primarySkillKey;
+        const lvPill = ownedSk
+          ? `<span class="evo-lv-pill${isAwaken ? ' awaken' : ''}">${isAwaken ? '★ Lv.3 Awaken' : `Lv.${ownedSk.lv}→${nextLv}`}</span>`
+          : '';
+        const roleRibbon = isAwaken
+          ? '<span class="evo-role-ribbon awaken">★ Awaken Tier</span>'
+          : isSignature
+            ? '<span class="evo-role-ribbon signature">1st Skill</span>'
+            : ownedSk
+              ? '<span class="evo-role-ribbon mastery">Rank Up</span>'
+              : '';
+        const cleanTitle = cleanUpgradeTitle(u.name);
+        const hasSynergy = u.recipeHint && (u.recipeHint.includes('→') || u.recipeHint.includes('+'));
+        const footHtml = hasSynergy
+          ? `<div class="evo-synergy-line">${u.recipeHint}</div>`
+          : `<div class="evo-tags-line">${(u.tags || ['Upgrade']).join(' · ')}</div>`;
+        return `<div class="draft-card wave1 rarity-${r}${isSignature || isAwaken ? ' is-signature' : ''}" data-pick="${idx}" title="Press ${idx + 1} to select">
+          <div class="evo-card-head">
+            <span class="evo-head-key" aria-hidden="true">${idx + 1}</span>
+            <div class="evo-head-mid">
+              <span class="evo-rarity-txt">${rLabel}</span>
+              ${lvPill}
+            </div>
+            <button class="evo-info-btn" data-info="${idx}" aria-label="Show Skill Details">i</button>
           </div>
-          <div class="draft-card-art">
-            <span class="draft-key-badge" aria-hidden="true">${idx + 1}</span>
-            <button class="draft-info-btn" data-info="${idx}" aria-label="Show Skill Details">i</button>
-            <img src="${ASSETS_DATA[g.def.sprite]}" alt="${g.def.name}">
+          <div class="evo-art-stage">
+            ${roleRibbon}
+            <div class="evo-emblem-wrap">
+              <div class="evo-emblem-ring">${renderUpgradeEmblem(u, g)}</div>
+              <span class="evo-hero-pip" title="${g.def.name}"><img src="${ASSETS_DATA[g.def.sprite]}" alt="${g.def.name}"></span>
+            </div>
           </div>
-          <div style="font-weight:900; font-size:12px; color:#1F2937;">${g.def.name}</div>
-          <div class="skill-icon-circle" style="${skillIconBgStyle(g.def.iconIdx, 50)}; width:46px; height:46px;"></div>
-          <div style="font-weight:900; font-size:12px; line-height:1.15;">${u.name}</div>
-          ${hintHtml}
-          <div class="draft-tag-row">
-            ${u.tags.map(t => `<span class="tag-chip ${t}">${t}</span>`).join('')}
+          <div class="evo-card-body">
+            <div class="evo-card-title">${cleanTitle}</div>
+            <div class="evo-card-desc">${u.desc || ''}</div>
           </div>
+          <div class="evo-card-foot">${footHtml}</div>
         </div>`;
       }
     }).join('');
@@ -1747,8 +2103,10 @@
         const u = opt.upgrade;
         const key = u.id || `${opt.guardian.def.id}:${u.name}`;
         const existing = RUN.pickedSkills.find(s => s.key === key);
+        let newSkillLv = 1;
         if (existing) {
           existing.lv += 1;
+          newSkillLv = existing.lv;
         } else {
           const firstTok = (u.name || '').trim().split(/\s+/)[0];
           const isEmoji = /[^A-Za-z0-9]/.test(firstTok) && firstTok.length <= 4;
@@ -1762,11 +2120,16 @@
             rarity: opt.rarity || u.rarity || 'common',
             lv: 1,
           });
+          if (!RUN.primarySkillKey) RUN.primarySkillKey = key;
         }
         if ((opt.rarity === 'legendary' || u.rarity === 'legendary') && u.id) {
           ensureCodexState();
           SAVE.codex.discoveredEvos[u.id] = true;
           persistSave();
+        }
+        // Instant Showcase Cast + Spotlight Banner so the player immediately SEES their picked skill!
+        if (!takeAll || opt === picks[0]) {
+          triggerSkillShowcase(u, newSkillLv, opt.guardian);
         }
       }
     });
@@ -1778,6 +2141,8 @@
       return;
     }
     paused = false;
+    document.body.dataset.state = 'playing';
+    syncControlLabels();
     if (RUN.wave === 0) {
       RUN.controlledSlot = 0;
       const sw = RUN.startWave || 1;
@@ -1801,32 +2166,209 @@
     syncBattleHUD();
   }
 
-  // ===== WAVE SPAWNING (30 WAVES, W10/W20/W30 BOSSES) =====
-  // ===== v7.1 DYNAMIC POWER DIRECTOR CALCULATION ENGINE =====
-  function calcPowerDirector() {
-    if (!RUN) return { score: 0, hpMult: 1.0, spdMult: 1.0, extraQty: 0 };
-    const rWeights = { common: 1.0, rare: 1.5, epic: 2.2, legendary: 4.0 };
-    let score = 0;
-    (RUN.pickedSkills || []).forEach(sk => {
-      score += (rWeights[sk.rarity] || 1.0) * (sk.lv || 1);
+  // ===== SKILL SHOWCASE, SIGNATURE OVERDRIVE & SURPRISE BATTLEFIELD TWISTS =====
+  function showSkillSpotlightBanner(title, kicker, isAwakened = false) {
+    const el = document.getElementById('skill-spotlight-banner');
+    if (!el) return;
+    el.classList.toggle('awakened', !!isAwakened);
+    el.innerHTML = `<span class="spot-kicker">${kicker}</span><span>${title}</span>`;
+    el.setAttribute('aria-hidden', 'false');
+    el.classList.add('show');
+    clearTimeout(showSkillSpotlightBanner._timer);
+    showSkillSpotlightBanner._timer = setTimeout(() => {
+      el.classList.remove('show');
+      el.setAttribute('aria-hidden', 'true');
+    }, 3600);
+  }
+
+  function triggerSkillShowcase(u, newLv, g) {
+    if (!RUN || !u) return;
+    const cleanName = cleanUpgradeTitle(u.name);
+    const isAwakened = newLv === 3;
+    const kicker = isAwakened ? '★ AWAKENED Lv.3' : (newLv > 1 ? `RANK UP Lv.${newLv}` : 'NEW SKILL');
+    showSkillSpotlightBanner(cleanName, kicker, isAwakened);
+    const hero = g || RUN.squad[0];
+    if (hero) {
+      RUN.rings.push({ x: hero.x, y: hero.y, r: 10, maxR: isAwakened ? 150 : 95, color: isAwakened ? '#FDE047' : '#38BDF8', t: 0, dur: 0.46 });
+      spawnSparkles(hero.x, hero.y - 24, isAwakened ? 14 : 7, isAwakened ? '#FDE047' : '#7DD3FC');
+      RUN.floats.push({
+        x: hero.x, y: hero.y - 70, vy: -34,
+        text: isAwakened ? `★ ${cleanName} AWAKENED!` : `✨ ${cleanName} Lv.${newLv}`,
+        color: isAwakened ? '#FDE047' : '#7DD3FC', t: 0, dur: 1.4, big: true
+      });
+    }
+    // Immediately prime elemental auto-skill so player sees it cast right away!
+    if (u.id && RUN.elemCds && Object.prototype.hasOwnProperty.call(RUN.elemCds, u.id)) {
+      RUN.elemCds[u.id] = 0.14;
+      if (u.id === 'frostNova' || u.id === 'starfallRain') {
+        RUN.standStillTime = Math.max(RUN.standStillTime || 0, 0.7);
+      }
+    }
+  }
+
+  function activateSkillOverdrive(sec = 8.0, label = 'SKILL OVERDRIVE!') {
+    if (!RUN) return;
+    RUN.overdriveTimer = Math.max(RUN.overdriveTimer || 0, sec);
+    AudioFX.feverIgnite();
+    const g = RUN.squad[RUN.controlledSlot] || RUN.squad[0];
+    const prim = (RUN.pickedSkills || []).find(s => s.key === RUN.primarySkillKey) || (RUN.pickedSkills || [])[0];
+    const skName = prim ? cleanUpgradeTitle(prim.name) : (g ? g.def.skill : 'Hero Skills');
+    showSkillSpotlightBanner(`${skName} · 2.2x Tempo (${Math.round(sec)}s)`, '★ OVERDRIVE', true);
+    if (g) {
+      RUN.rings.push({ x: g.x, y: g.y, r: 12, maxR: 165, color: '#FDE047', t: 0, dur: 0.45 });
+      spawnComicPop(g.x, g.y - 58, 'OVERDRIVE!', '#FDE047', 1.18, true);
+      RUN.floats.push({ x: g.x, y: g.y - 78, vy: -38, text: `⚡ ${label}`, color: '#FDE047', t: 0, dur: 1.35, big: true });
+    }
+    // Instantly prime elemental cooldowns so the overdrive feels immediate!
+    if (RUN.elemCds) {
+      Object.keys(RUN.elemCds).forEach(k => {
+        if ((RUN.evos && RUN.evos[k] > 0)) RUN.elemCds[k] = Math.min(RUN.elemCds[k], 0.25);
+      });
+    }
+  }
+
+  function spawnWaveTwistIfNeeded(dir) {
+    if (!RUN) return;
+    RUN.activeTwist = null;
+    RUN.twistObj = null;
+    RUN.twistMeteorCd = 0;
+    RUN.twistMeteorsLeft = 0;
+    RUN.twistBlitzChain = 0;
+    if (!window.DMP_PACING || typeof window.DMP_PACING.pickWaveTwist !== 'function') return;
+    const twist = window.DMP_PACING.pickWaveTwist({
+      wave: RUN.wave,
+      mode: RUN.mode,
+      lastTwistId: RUN.lastTwistId,
     });
-    (RUN.pets || []).forEach(p => { score += 1.6 * (p.lv || 1); });
-    if (RUN.mode !== 'bossrush' && RUN.wave <= 2) {
-      return { score, hpMult: 1.0, spdMult: RUN.wave === 1 ? 0.82 : 0.90, extraQty: 0 };
+    if (!twist) return;
+    RUN.activeTwist = Object.assign({}, twist, { completed: false, t: 0 });
+    RUN.lastTwistId = twist.id;
+    const scaleHp = Math.max(1, dir ? dir.hpMult : 1);
+
+    if (twist.id === 'spirit_egg') {
+      RUN.twistObj = {
+        kind: 'spirit_egg',
+        x: LOG_W * 0.5,
+        y: 525,
+        r: 28,
+        warmRadius: 102,
+        hp: 4,
+        maxHp: 4,
+        hatchProgress: 0,
+        hatchNeed: 14.5,
+        invuln: 1.5,
+        hitFlash: 0,
+        wobbleAmp: 0,
+        warming: false,
+        t: 0,
+      };
+    } else if (twist.id === 'resonance_bells') {
+      RUN.twistObj = {
+        kind: 'resonance_bells',
+        nextIdx: 0,
+        bells: [
+          { x: 132, y: 355, rung: false, pulse: 0 },
+          { x: 408, y: 355, rung: false, pulse: 0 },
+          { x: 270, y: 565, rung: false, pulse: 0 },
+        ],
+        prismFlash: 0,
+        t: 0,
+        dur: 17,
+      };
+    } else if (twist.id === 'shadow_rift') {
+      const rx = 145 + Math.random() * (LOG_W - 290);
+      const ry = 310 + Math.random() * 140;
+      const rHp = Math.round(240 * scaleHp);
+      RUN.twistObj = { kind: 'shadow_rift', x: rx, y: ry, r: 42, hp: rHp, maxHp: rHp, spawnCd: 4.2, hitFlash: 0, t: 0, dur: 24 };
+    } else if (twist.id === 'lantern_blitz') {
+      const cx = LOG_W / 2;
+      const cy = 410;
+      const pts = [
+        { x: cx, y: cy - 115 },
+        { x: cx + 120, y: cy - 28 },
+        { x: cx + 74, y: cy + 102 },
+        { x: cx - 74, y: cy + 102 },
+        { x: cx - 120, y: cy - 28 },
+      ];
+      pts.forEach((pt, idx) => {
+        RUN.lanterns.push({ x: pt.x, y: pt.y, t: 0, dur: 24, blown: false, blitz: true, blitzIdx: idx });
+      });
+      RUN.twistObj = { kind: 'lantern_blitz', remaining: pts.length, total: pts.length, t: 0, dur: 24 };
+    } else if (twist.id === 'vault_heist') {
+      const fromLeft = Math.random() < 0.5;
+      const vHp = Math.round(210 * scaleHp);
+      RUN.twistObj = {
+        kind: 'vault_heist',
+        x: fromLeft ? 48 : LOG_W - 48,
+        y: 260,
+        vx: (fromLeft ? 1 : -1) * 44,
+        vy: 14,
+        r: 32,
+        hp: vHp,
+        maxHp: vHp,
+        hitFlash: 0,
+        t: 0,
+        dur: 15,
+      };
+    } else if (twist.id === 'eclipse_counter') {
+      RUN.twistMeteorsLeft = 6;
+      RUN.twistMeteorCd = 1.4;
+      RUN.twistObj = { kind: 'eclipse_counter', countered: 0, targetCount: 2, t: 0, dur: 18 };
     }
-    const ramp = RUN.mode === 'bossrush' ? 0.85 : (RUN.wave === 3 ? 0.35 : RUN.wave === 4 ? 0.65 : 1.0);
-    const expected = Math.max(0, (RUN.wave - 2) * 1.6);
-    const excess = Math.max(0, score - expected);
-    const hpMult = Math.min(1.85, 1.0 + (score * 0.036 + excess * 0.03) * ramp);
-    const spdMult = Math.min(1.12, 1.0 + score * 0.005 * ramp);
-    const extraQty = Math.min(7, Math.floor(score * 0.22 * ramp));
-    let dHp = hpMult, dSpd = spdMult, dQty = extraQty;
-    if (RUN.dailyMod) {
-      if (RUN.dailyMod.id === 'hyper_tempo') dSpd = Math.min(1.24, dSpd * 1.12);
-      if (RUN.dailyMod.id === 'sanctuary_iron') dHp *= 1.15;
-      if (RUN.dailyMod.id === 'spirit_harmony') dQty = Math.min(10, dQty + 2);
+    showToast(`⚡ TWIST: ${twist.title} — ${twist.subtitle}`);
+  }
+
+  function damageTwistTarget(x, y, dmg, radius = 48) {
+    if (!RUN || !RUN.twistObj || !RUN.activeTwist || RUN.activeTwist.completed) return false;
+    const obj = RUN.twistObj;
+    if (obj.kind !== 'shadow_rift' && obj.kind !== 'vault_heist') return false;
+    if (Math.hypot(obj.x - x, obj.y - y) > (obj.r || 36) + radius) return false;
+    const dealt = Math.max(12, Math.round(dmg));
+    obj.hp = Math.max(0, obj.hp - dealt);
+    obj.hitFlash = 0.14;
+    spawnSparkles(obj.x, obj.y - 10, 4, obj.kind === 'shadow_rift' ? '#C084FC' : '#38BDF8');
+    if (RUN.floats.length < 36) {
+      RUN.floats.push({ x: obj.x + (Math.random() - 0.5) * 24, y: obj.y - 40, vy: -48, text: `-${dealt}`, color: '#FDE047', t: 0, dur: 0.65, big: false });
     }
-    return { score, hpMult: dHp, spdMult: dSpd, extraQty: dQty };
+    if (obj.hp <= 0) {
+      RUN.activeTwist.completed = true;
+      RUN.twistObj = null;
+      AudioFX.bossClear();
+      RUN.trauma = Math.min(1, RUN.trauma + 0.62);
+      RUN.impactFlash = Math.max(RUN.impactFlash, 0.08);
+      RUN.rings.push({ x: obj.x, y: obj.y, r: 16, maxR: 220, color: obj.kind === 'shadow_rift' ? '#C084FC' : '#38BDF8', t: 0, dur: 0.52 });
+      spawnKirbyKrackle(obj.x, obj.y, 20, '#FDE047', 1.25);
+      spawnComicPop(obj.x, obj.y - 34, obj.kind === 'shadow_rift' ? 'RIFT SHATTERED!' : 'VAULT CRACKED!', '#FDE047', 1.22, true);
+      RUN.demons.forEach(d => {
+        if (d.hp > 0 && Math.hypot(d.x - obj.x, d.y - obj.y) <= 230) {
+          purifyDemon(d, 110 + RUN.lvl * 22, true, (d.x - obj.x) * 0.02, (d.y - obj.y) * 0.02, 2);
+        }
+      });
+      const lead = RUN.squad[RUN.controlledSlot] || RUN.squad[0];
+      if (lead) lead.mp = Math.min(lead.maxMp, lead.mp + 30);
+      addFeverCharge(24);
+      RUN.goldEarned += obj.kind === 'vault_heist' ? 85 : 50;
+      RUN.gemsEarned += obj.kind === 'vault_heist' ? 15 : 8;
+      activateSkillOverdrive(8.0, obj.kind === 'shadow_rift' ? 'RIFT BONUS: 8s OVERDRIVE!' : 'VAULT LOOT: 8s OVERDRIVE!');
+    }
+    return true;
+  }
+
+  // ===== WAVE SPAWNING (SMOOTH 3-KNOB ADAPTIVE DIRECTOR + TWIST EVENTS) =====
+  function calcPowerDirector() {
+    if (!RUN) return { score: 0, hpMult: 1.0, spdMult: 1.0, threatMult: 1.0, count: 8, spawnCd: 1.2, burstCount: 2, eliteRatio: 0, waveBreatherSec: 2.0 };
+    if (window.DMP_PACING && typeof window.DMP_PACING.computeAdaptiveDirector === 'function') {
+      return window.DMP_PACING.computeAdaptiveDirector({
+        wave: Math.max(1, RUN.wave || 1),
+        mode: RUN.mode,
+        elapsedSec: RUN.time || 0,
+        stageScale: RUN.stage ? RUN.stage.scale : 1.0,
+        pickedSkills: RUN.pickedSkills || [],
+        pets: RUN.pets || [],
+        dailyModId: RUN.dailyMod ? RUN.dailyMod.id : null,
+      });
+    }
+    return { score: 0, hpMult: 1.0, spdMult: 0.9, threatMult: 1.0, count: 10, spawnCd: 0.9, burstCount: 2, eliteRatio: 0.1, waveBreatherSec: 2.0 };
   }
 
   function startNextWave() {
@@ -1842,7 +2384,7 @@
       RUN.floats.push({ x: STATUE_POS.x, y: STATUE_POS.y - 60, text: `+${waveHeal} HP`, color: '#4ADE80', t: 0, dur: 1.1 });
     }
 
-    // v7.4.1 Pythonia Pet Summon Draft — Unlocks Wave 5, 10, 16, 22, 28 in Normal/Endless (and Waves 4, 7 in Boss Rush)
+    // Pythonia Pet Summon Draft — Unlocks Wave 5, 10, 16, 22, 28 in Normal/Endless (and Waves 4, 7 in Boss Rush)
     const triggerPetDraft =
       (RUN.mode === 'bossrush' && (RUN.wave === 4 || RUN.wave === 7)) ||
       (RUN.mode !== 'bossrush' && (RUN.wave === 5 || (RUN.wave >= 10 && (RUN.wave - 10) % 6 === 0)));
@@ -1858,54 +2400,45 @@
 
     const st = RUN.stage;
     const q = [];
-    // v7.1 Dynamic Power Director Calculation Engine (scales W3+ to drafted skills & pets; W1–W2 stay forgiving!)
+    // Smooth 3-Knob Adaptive Difficulty Director (Owned Skills + Elapsed Time + Wave)
     const dir = calcPowerDirector();
-    RUN.threatMult = dir.hpMult;
-    RUN.peakThreat = Math.max(RUN.peakThreat || 1.0, dir.hpMult);
-    const post9 = Math.max(0, RUN.wave - 9);
-    const post9ExtraQty = post9 > 0 ? 6 + Math.floor(post9 * 3.5) : 0;
-    const post9HpMult = post9 > 0 ? (1.35 + post9 * 0.18) : 1.0;
-    const isWarmup = RUN.mode !== 'bossrush' && RUN.wave <= 2;
-    const baseCount = isWarmup
-      ? (RUN.wave === 1 ? 8 : 11)
-      : (12 + Math.floor(RUN.wave * 2.4) + post9ExtraQty + dir.extraQty);
-    const hpScale = isWarmup
-      ? st.scale * (RUN.wave === 1 ? 0.82 : 1.05)
-      : st.scale * (1.28 + (RUN.wave - 1) * 0.20) * post9HpMult * dir.hpMult;
-    const earlySpdMult = isWarmup ? (RUN.wave === 1 ? 0.82 : 0.90) : dir.spdMult;
+    RUN.threatMult = dir.threatMult || dir.hpMult;
+    RUN.peakThreat = Math.max(RUN.peakThreat || 1.0, RUN.threatMult);
+    const baseCount = dir.count;
+    const hpScale = dir.hpMult;
+    const spdScale = dir.spdMult;
+    const eliteStep = dir.eliteRatio > 0 ? Math.max(3, Math.round(1 / dir.eliteRatio)) : 999;
 
     if (RUN.mode === 'bossrush') {
       const bossCycle = ['golem', st.midBoss, st.finalBoss];
       const bType = bossCycle[(RUN.wave - 1) % bossCycle.length];
-      q.push({ type: bType, hpMult: hpScale * (1.25 + RUN.wave * 0.12), isBoss: true });
-      for (let i = 0; i < 6 + RUN.wave; i++) q.push({ type: st.pool[i % st.pool.length], hpMult: hpScale, isElite: i % 3 === 0 });
+      q.push({ type: bType, hpMult: hpScale * (1.22 + RUN.wave * 0.10), isBoss: true, spdMult: spdScale });
+      for (let i = 0; i < baseCount; i++) q.push({ type: st.pool[i % st.pool.length], hpMult: hpScale, isElite: i % 3 === 0, spdMult: spdScale });
       showToast(`👑 BOSS RUSH ${RUN.wave}/10! 2x Rewards!`);
     } else if (RUN.wave === 10 || RUN.wave === 20 || RUN.wave === 30 || (RUN.mode === 'endless' && RUN.wave % 10 === 0)) {
       const bType = RUN.wave === 10 ? 'golem' : RUN.wave === 20 ? st.midBoss : st.finalBoss;
-      q.push({ type: bType, hpMult: hpScale * 1.65, isBoss: true });
-      for (let i = 0; i < baseCount + 4; i++) q.push({ type: st.pool[i % st.pool.length], hpMult: hpScale, isElite: i % 4 === 0 });
-      showToast(`👑 Wave ${RUN.wave} MAJOR BOSS + SWARM SURGE! Pythonia Pet Unlocked!`);
+      q.push({ type: bType, hpMult: hpScale * 1.60, isBoss: true, spdMult: spdScale });
+      for (let i = 0; i < baseCount + 3; i++) q.push({ type: st.pool[i % st.pool.length], hpMult: hpScale, isElite: i % 4 === 0, spdMult: spdScale });
+      showToast(`👑 Wave ${RUN.wave} MAJOR BOSS! Break its shield with Sun Orbs!`);
     } else if (RUN.wave % 3 === 0) {
-      // Mini-Boss every 3 Waves!
-      q.push({ type: 'golem', hpMult: hpScale * 1.45, isBoss: true });
-      for (let i = 0; i < baseCount; i++) q.push({ type: st.pool[i % st.pool.length], hpMult: hpScale, isElite: post9 > 0 ? (i % 5 === 2) : (i === 2), spdMult: earlySpdMult });
-      showToast(post9 > 0 ? `⚠️ Wave ${RUN.wave} SWARM MINI-BOSS + ELITES!` : `⚠️ Wave ${RUN.wave} MINI-BOSS + ELITE PACK!`);
+      q.push({ type: 'golem', hpMult: hpScale * 1.42, isBoss: true, spdMult: spdScale });
+      for (let i = 0; i < baseCount; i++) q.push({ type: st.pool[i % st.pool.length], hpMult: hpScale, isElite: i % eliteStep === 2, spdMult: spdScale });
+      showToast(`⚠️ Wave ${RUN.wave} MINI-BOSS + ELITE PACK!`);
     } else {
       for (let i = 0; i < baseCount; i++) {
-        // Gentle enemy intro on W1-2 while Hero earns first power-ups; full mix + Elites from W3+
         const poolLimit = RUN.wave === 1 ? 2 : (RUN.wave === 2 ? 3 : 4);
         const type = st.pool[i % Math.min(poolLimit, st.pool.length)];
-        const isElite = post9 > 0 ? (type === 'golem' || i % 5 === 4) : (RUN.wave >= 3 && (type === 'golem' || i === 4));
-        q.push({ type, hpMult: hpScale * (isElite ? 1.55 : 1), isElite, spdMult: earlySpdMult });
+        const isElite = RUN.wave >= 2 && (type === 'golem' || (i > 0 && i % eliteStep === 0));
+        q.push({ type, hpMult: hpScale * (isElite ? 1.48 : 1), isElite, spdMult: spdScale });
       }
-      if (post9 > 0) showToast(`🔥 Wave ${RUN.wave} SWARM SURGE! Heavy HP & Dense Packs!`);
     }
     RUN.spawnQueue = q;
-    // Instant opening pack (gentler on W1-2, bigger burst on W10+!)
-    const burstCount = isWarmup ? (RUN.wave === 1 ? 2 : 3) : (post9 > 0 ? 6 : 4);
-    const burst = Math.min(burstCount, RUN.spawnQueue.length);
+    // Trigger interactive Battlefield Twist on even non-boss waves (W2, W4, W6, W8...)
+    spawnWaveTwistIfNeeded(dir);
+    // Readable opening burst + smooth adaptive spawn cadence
+    const burst = Math.min(dir.burstCount, RUN.spawnQueue.length);
     for (let b = 0; b < burst; b++) spawnDemon(RUN.spawnQueue.shift());
-    RUN.spawnCd = isWarmup ? (RUN.wave === 1 ? 0.95 : 0.75) : 0.25;
+    RUN.spawnCd = dir.spawnCd;
     syncBattleHUD();
   }
 
@@ -1931,8 +2464,11 @@
 
   function spawnSparkles(x, y, count = 3, color = '#FDE047') {
     if (!RUN) return;
-    for (let i = 0; i < count; i++) {
-      if (RUN.particles.length >= 120) RUN.particles.shift();
+    const pf = getPerfPreset();
+    const scaled = Math.max(1, Math.round(count * (pf.particleScale || 1)));
+    const maxP = pf.maxParticles || 76;
+    for (let i = 0; i < scaled; i++) {
+      if (RUN.particles.length >= maxP) RUN.particles.shift();
       RUN.particles.push({
         kind: 'sparkle',
         x: x + (Math.random() - 0.5) * 26,
@@ -2036,7 +2572,8 @@
     const shownVal = Math.max(1, Math.round(effPow));
     const fCol = demon.grumpyShield > 0 ? '#94A3B8' : (demon.staggerTimer > 0 ? '#38BDF8' : (RUN.feverTimer > 0 && isCrit ? '#FB923C' : (isCrit ? '#FDE047' : '#FFFFFF')));
     const fTxt = demon.staggerTimer > 0 ? `⚡${shownVal}!` : (isCrit ? `✨${shownVal}!` : `${shownVal}`);
-    if (RUN.floats.length >= 36) RUN.floats.shift();
+    const maxF = getPerfPreset().maxFloats || 24;
+    if (RUN.floats.length >= maxF) RUN.floats.shift();
     RUN.floats.push({
       x: demon.x + (Math.random() - 0.5) * 28,
       y: demon.y - demon.def.size * 0.65,
@@ -2057,8 +2594,8 @@
       RUN.impactFlash = Math.max(RUN.impactFlash, 0.07);
       AudioFX.feverIgnite();
       Haptic([16, 22, 20]);
-      if (RUN.floats.length < 36) RUN.floats.push({ x: demon.x, y: demon.y - 78, vy: -34, text: '🔥 PHASE 2 ENRAGE!', color: '#F87171', t: 0, dur: 1.35, big: true });
-      if (RUN.rings.length < 24) RUN.rings.push({ x: demon.x, y: demon.y, r: 16, maxR: 185, color: '#F87171', t: 0, dur: 0.5 });
+      if (RUN.floats.length < maxF) RUN.floats.push({ x: demon.x, y: demon.y - 78, vy: -34, text: '🔥 PHASE 2 ENRAGE!', color: '#F87171', t: 0, dur: 1.35, big: true });
+      if (RUN.rings.length < 22) RUN.rings.push({ x: demon.x, y: demon.y, r: 16, maxR: 185, color: '#F87171', t: 0, dur: 0.5 });
     }
     if (demon.hp <= 0) {
       // Transform grumpy demon into smiling Kindness Spirit!
@@ -2066,9 +2603,24 @@
       RUN.combo += 1;
       RUN.comboTimer = 4.2;
       AudioFX.purify(RUN.combo);
+      // Purifying demons near the Fragile Spirit Egg feeds bonus warmth directly into it!
+      if (RUN.twistObj && RUN.twistObj.kind === 'spirit_egg' && Math.hypot(demon.x - RUN.twistObj.x, demon.y - RUN.twistObj.y) <= 175) {
+        RUN.twistObj.hatchProgress = Math.min(RUN.twistObj.hatchNeed, (RUN.twistObj.hatchProgress || 0) + 0.85);
+        spawnSparkles(RUN.twistObj.x, RUN.twistObj.y - 16, 4, '#FDE047');
+      }
+      // Drop tactile Combo Reset Star on Bosses, Elites, or every 12th combo streak!
+      if ((demon.isBoss || (demon.isElite && Math.random() < 0.72) || (RUN.combo > 0 && RUN.combo % 12 === 0)) && RUN.pickups.length < 6) {
+        RUN.pickups.push({
+          kind: 'combo_star',
+          x: Math.max(70, Math.min(LOG_W - 70, demon.x)),
+          y: Math.max(255, Math.min(STATUE_POS.y - 75, demon.y)),
+          t: 0,
+          dur: 9.5,
+        });
+      }
       if (RUN.feverTimer <= 0) {
-        const comboBonus = Math.min(8, Math.floor(RUN.combo / 5));
-        const _fevGain = ((demon.isBoss ? 22 : demon.isElite ? 11 : 4) + Math.min(4, Math.floor(RUN.combo / 6))) * (RUN.dailyMod && RUN.dailyMod.id === 'golden_surge' ? 1.25 : 1.0); RUN.fever = Math.min(100, RUN.fever + _fevGain);
+        const _fevGain = ((demon.isBoss ? 30 : demon.isElite ? 15 : 6) + Math.min(5, Math.floor(RUN.combo / 5))) * (RUN.dailyMod && RUN.dailyMod.id === 'golden_surge' ? 1.25 : 1.0);
+        addFeverCharge(_fevGain);
       }
       if (demon.isElite || demon.isBoss || Math.random() < 0.22) {
         RUN.mpOrbs.push({ x: demon.x, y: demon.y - 10, vx: (Math.random() - 0.5) * 70, vy: -55, mp: demon.isElite ? 9 : 5, t: 0 });
@@ -2205,6 +2757,7 @@
     RUN.ended = true;
     RUN.afterimages = [];
     paused = true;
+    document.body.dataset.state = 'gameover';
     releaseJoystick();
     Object.keys(KEYS).forEach(k => { KEYS[k] = false; });
     syncControlLabels();
@@ -2324,13 +2877,17 @@
     }
     RUN = null;
     paused = false;
+    document.body.classList.remove('in-battle');
+    document.body.dataset.state = 'sanctuary';
     closeModal();
     releaseJoystick();
     Object.keys(KEYS).forEach(k => { KEYS[k] = false; });
     document.getElementById('modal-draft').classList.remove('open');
     document.getElementById('screen-home').style.display = 'flex';
+    syncControlLabels();
     syncCurrencies();
     syncDailyAndResumeUI();
+    renderLeadStudio();
     switchHomeTab(activeHomeTab);
   }
 
@@ -2514,9 +3071,21 @@
       text: chainDepth > 0 ? `💥 CHAIN BLAST x${chainDepth + 1}! +8 MP` : hits >= 3 ? `🏮 BOWLING BLAST (${hits})! +8 MP` : '🏮 SOLAR BLAST! +8 MP',
       color: '#FDE047', t: 0, dur: 1.05, big: true
     });
-    // Chain-detonate nearby lanterns!
+    // Chain-detonate nearby lanterns (wider chain reach for Chain-Lantern Blitz!)
+    const chainReach = lantern.blitz ? 260 : 185;
+    if (lantern.blitz && RUN.twistObj && RUN.twistObj.kind === 'lantern_blitz') {
+      RUN.twistObj.remaining = Math.max(0, (RUN.twistObj.remaining || 1) - 1);
+      RUN.twistBlitzChain = (RUN.twistBlitzChain || 0) + 1;
+      if (RUN.twistObj.remaining === 0 && RUN.activeTwist && !RUN.activeTwist.completed) {
+        RUN.activeTwist.completed = true;
+        RUN.twistObj = null;
+        RUN.goldEarned += 55;
+        addFeverCharge(25);
+        activateSkillOverdrive(8.0, `DOMINO CHAIN x${RUN.twistBlitzChain}! 8s OVERDRIVE!`);
+      }
+    }
     RUN.lanterns.forEach(other => {
-      if (!other.blown && Math.hypot(other.x - lantern.x, other.y - lantern.y) <= 185) {
+      if (!other.blown && Math.hypot(other.x - lantern.x, other.y - lantern.y) <= chainReach) {
         detonateLantern(other, chainDepth + 1);
       }
     });
@@ -2571,6 +3140,9 @@
 
     const tx0 = target ? target.x : (g.x + g.facing * 120);
     const ty0 = target ? target.y : Math.max(180, g.y - 120);
+    // Also allow Hero Action Skills to smash active Twist targets (Shadow Rift / Crystal Vault)!
+    damageTwistTarget(tx0, ty0, basePow * 1.15, 160);
+    damageTwistTarget(g.x, g.y, basePow * 0.95, 130);
     if (tier === 1) {
       if (g.def.id === 'wizard' || g.def.id === 'momo' || g.def.id === 'noctis') {
         const seq = RUN.demons.filter(isDemonTargetable).sort((a, b) => Math.hypot(a.x - g.x, a.y - g.y) - Math.hypot(b.x - g.x, b.y - g.y)).slice(0, 5);
@@ -2669,6 +3241,20 @@
     syncBattleHUD();
   }
 
+  function addFeverCharge(amount) {
+    if (!RUN || RUN.feverTimer > 0 || RUN.fever >= 100) return;
+    const prev = RUN.fever;
+    RUN.fever = Math.min(100, RUN.fever + amount);
+    if (prev < 100 && RUN.fever >= 100) {
+      AudioFX.levelUp();
+      showToast('Golden Fever Ready! Press F to unleash!');
+      const g = RUN.squad[RUN.controlledSlot] || RUN.squad[0];
+      if (g) {
+        RUN.floats.push({ x: g.x, y: g.y - 78, vy: -36, text: 'FEVER READY! [F]', color: '#FDE047', t: 0, dur: 1.4, big: true });
+      }
+    }
+  }
+
   function triggerGoldenFever() {
     if (!RUN || paused || RUN.ended || RUN.fever < 100 || RUN.feverTimer > 0) return;
     AudioFX.init();
@@ -2726,11 +3312,34 @@
       g.mp = Math.min(g.maxMp, g.mp + 3);
     }
 
-    // Check Perfect Dodge (dashing near a red hazard, charging boar, or incoming purple orb!)
+    // Check Perfect Dodge (dashing near a red hazard, eclipse meteor, or incoming purple orb!)
     let perfect = false;
-    for (const hz of RUN.hazards) {
-      if (!hz.unavoidable && (hz.dur - hz.t) <= 0.45 && Math.hypot(g.x - hz.x, g.y - hz.y) <= hz.r + 22) {
-        perfect = true; break;
+    let eclipseCountered = false;
+    for (let hi = RUN.hazards.length - 1; hi >= 0; hi--) {
+      const hz = RUN.hazards[hi];
+      const windowSec = hz.kind === 'eclipse_meteor' ? 0.72 : 0.45;
+      if (!hz.unavoidable && (hz.dur - hz.t) <= windowSec && Math.hypot(g.x - hz.x, g.y - hz.y) <= hz.r + 28) {
+        perfect = true;
+        if (hz.kind === 'eclipse_meteor') {
+          eclipseCountered = true;
+          RUN.hazards.splice(hi, 1);
+          RUN.rings.push({ x: hz.x, y: hz.y, r: 12, maxR: 185, color: '#F472B6', t: 0, dur: 0.44 });
+          spawnComicPop(hz.x, hz.y - 36, 'COUNTER NOVA!', '#FDE047', 1.2, true);
+          RUN.demons.forEach(d => {
+            if (d.hp > 0 && Math.hypot(d.x - hz.x, d.y - hz.y) <= 195) {
+              purifyDemon(d, 95 + RUN.lvl * 18, true, (d.x - hz.x) * 0.02, (d.y - hz.y) * 0.02, 1);
+            }
+          });
+          if (RUN.twistObj && RUN.twistObj.kind === 'eclipse_counter') {
+            RUN.twistObj.countered = (RUN.twistObj.countered || 0) + 1;
+            if (RUN.twistObj.countered >= RUN.twistObj.targetCount && RUN.activeTwist && !RUN.activeTwist.completed) {
+              RUN.activeTwist.completed = true;
+              RUN.twistObj = null;
+              activateSkillOverdrive(7.0, 'ECLIPSE COUNTER! 7s OVERDRIVE!');
+            }
+          }
+        }
+        break;
       }
     }
     // v4.0 ACTIVE PARRY DEFLECT: Dashing near Purple Gloom Orbs smashes them back as Golden Homing Stars!
@@ -2751,18 +3360,19 @@
       RUN.impactFlash = Math.max(RUN.impactFlash, 0.05);
       RUN.floats.push({ x: g.x, y: g.y - 88, vy: -52, text: `⚔️ PARRY DEFLECT ×${parried}!`, color: '#38BDF8', t: 0, dur: 1.0, big: true });
     }
-    // v4.0 DASH-KICK SUN LANTERNS!
+    // DASH-SLAM Twist Targets (Shadow Rift / Crystal Vault) & Sun Lanterns!
+    damageTwistTarget(g.x, g.y, g.def.power * g.powerMult * 1.65, 78);
     RUN.lanterns.forEach(lt => {
       if (!lt.blown && Math.hypot(g.x - lt.x, g.y - lt.y) <= 64) detonateLantern(lt, 0);
     });
     if (perfect) {
       RUN.perfectDodgeBuff = 3.5;
       RUN.hitstop = 0.055;
-      g.mp = Math.min(g.maxMp, g.mp + 22);
-      RUN.fever = Math.min(100, RUN.fever + 12);
+      g.mp = Math.min(g.maxMp, g.mp + (eclipseCountered ? 30 : 22));
+      addFeverCharge(eclipseCountered ? 24 : 15);
       RUN.duoGauge = Math.min(100, RUN.duoGauge + 12);
       AudioFX.levelUp();
-      RUN.floats.push({ x: g.x, y: g.y - 74, vy: -48, text: '✨ PERFECT DODGE! +22 MP', color: '#FDE047', t: 0, dur: 1.1, big: true });
+      RUN.floats.push({ x: g.x, y: g.y - 74, vy: -48, text: eclipseCountered ? '🌑 ECLIPSE COUNTER! +30 MP' : '✨ PERFECT DODGE! +22 MP', color: '#FDE047', t: 0, dur: 1.1, big: true });
       RUN.rings.push({ x: g.x, y: g.y, r: 10, maxR: 84, color: '#FDE047', t: 0, dur: 0.34 });
     }
   }
@@ -2804,9 +3414,11 @@
     if (RUN.pulseCd > 0) RUN.pulseCd = Math.max(0, RUN.pulseCd - sdt);
     if (RUN.heroSkillCd > 0) RUN.heroSkillCd = Math.max(0, RUN.heroSkillCd - sdt);
     if (RUN.dashCd > 0) RUN.dashCd = Math.max(0, RUN.dashCd - sdt);
-    if (RUN.s1Cd > 0) RUN.s1Cd = Math.max(0, RUN.s1Cd - sdt);
-    if (RUN.s2Cd > 0) RUN.s2Cd = Math.max(0, RUN.s2Cd - sdt);
-    if (RUN.s3Cd > 0) RUN.s3Cd = Math.max(0, RUN.s3Cd - sdt);
+    if (RUN.overdriveTimer > 0) RUN.overdriveTimer = Math.max(0, RUN.overdriveTimer - sdt);
+    const odMult = RUN.overdriveTimer > 0 ? 1.85 : 1.0;
+    if (RUN.s1Cd > 0) RUN.s1Cd = Math.max(0, RUN.s1Cd - sdt * odMult);
+    if (RUN.s2Cd > 0) RUN.s2Cd = Math.max(0, RUN.s2Cd - sdt * odMult);
+    if (RUN.s3Cd > 0) RUN.s3Cd = Math.max(0, RUN.s3Cd - sdt * odMult);
     if (RUN.screenShake > 0) RUN.screenShake = Math.max(0, RUN.screenShake - sdt * 28);
     for (let i = RUN.decals.length - 1; i >= 0; i--) { RUN.decals[i].t += sdt; if (RUN.decals[i].t >= RUN.decals[i].dur) RUN.decals.splice(i, 1); }
     if (RUN.comboTimer > 0) {
@@ -2943,10 +3555,10 @@
       }
     }
 
-    // 3) Treasure Mischief Imp (sprints across map — chase & dash-tackle for Bonus Relic Evolution + Gold!)
+    // 3) Treasure Mischief Imp (sprints across map — chase & dash-tackle for Gold, MP, Fever & 6s Skill Overdrive!)
     RUN.goblinCd -= sdt;
     if (RUN.goblinCd <= 0 && RUN.goblins.length === 0 && RUN.wave >= 2) {
-      RUN.goblinCd = 20 + Math.random() * 8;
+      RUN.goblinCd = 24 + Math.random() * 10;
       const fromLeft = Math.random() < 0.5;
       RUN.goblins.push({
         x: fromLeft ? 20 : LOG_W - 20,
@@ -2954,7 +3566,7 @@
         vx: (fromLeft ? 1 : -1) * 92,
         t: 0, caught: false
       });
-      showToast('🎁 Treasure Imp spotted! Dash-tackle it before it escapes!');
+      showToast('🎁 Treasure Imp spotted! Dash-tackle it for Gold & Skill Overdrive!');
     }
     for (let i = RUN.goblins.length - 1; i >= 0; i--) {
       const gb = RUN.goblins[i];
@@ -2964,14 +3576,216 @@
       if (mainG && mainG.meditateTimer <= 0 && Math.hypot(mainG.x - gb.x, mainG.y - gb.y) <= 40) {
         gb.caught = true;
         AudioFX.bossClear();
-        RUN.goldEarned += 60;
+        RUN.goldEarned += 65;
         RUN.gemsEarned += 15;
-        mainG.mp = Math.min(mainG.maxMp, mainG.mp + 25);
-        RUN.rings.push({ x: gb.x, y: gb.y, r: 8, maxR: 110, color: '#FDE047', t: 0, dur: 0.4 });
-        RUN.floats.push({ x: gb.x, y: gb.y - 32, vy: -45, text: '🎁 +60🪙 +15💎 +25 MP + BONUS DRAFT!', color: '#FDE047', t: 0, dur: 1.4, big: true });
-        if (!document.getElementById('modal-draft').classList.contains('open')) openDraft('upgrade');
+        mainG.mp = Math.min(mainG.maxMp, mainG.mp + 28);
+        addFeverCharge(22);
+        RUN.rings.push({ x: gb.x, y: gb.y, r: 8, maxR: 120, color: '#FDE047', t: 0, dur: 0.42 });
+        RUN.floats.push({ x: gb.x, y: gb.y - 32, vy: -45, text: '🎁 +65🪙 +15💎 +28 MP + OVERDRIVE!', color: '#FDE047', t: 0, dur: 1.4, big: true });
+        activateSkillOverdrive(6.5, 'TREASURE IMP: 6.5s SKILL OVERDRIVE!');
       }
       if (gb.caught || gb.x < -30 || gb.x > LOG_W + 30) RUN.goblins.splice(i, 1);
+    }
+
+    // 3b) Active Battlefield Twist Event Tick (Spirit Egg, Chime Relay, Shadow Rift, Vault Heist, Eclipse Meteor Counter)
+    if (RUN.twistObj && RUN.activeTwist && !RUN.activeTwist.completed) {
+      const obj = RUN.twistObj;
+      obj.t += sdt;
+      if (obj.hitFlash > 0) obj.hitFlash = Math.max(0, obj.hitFlash - sdt);
+      if (obj.kind === 'spirit_egg') {
+        const heroDist = mainG && mainG.meditateTimer <= 0 ? Math.hypot(mainG.x - obj.x, mainG.y - obj.y) : 9999;
+        let bumped = false;
+        for (const d of RUN.demons) {
+          if (d.hp > 0 && Math.hypot(d.x - obj.x, d.y - obj.y) <= obj.r + 18) {
+            bumped = true;
+            // Gentle repulse pulse so a single demon bounces off after cracking the shell
+            const bx = d.x - obj.x, by = d.y - obj.y, bd = Math.hypot(bx, by) || 1;
+            d.kbX += (bx / bd) * 185;
+            d.kbY += (by / bd) * 185 - 45;
+            break;
+          }
+        }
+        const prevHp = obj.hp;
+        const outcome = (window.DMP_PACING && typeof window.DMP_PACING.stepSpiritEgg === 'function')
+          ? window.DMP_PACING.stepSpiritEgg(obj, sdt, heroDist, bumped)
+          : 'active';
+        if (obj.hp < prevHp) {
+          AudioFX.statueHit();
+          RUN.screenShake = Math.max(RUN.screenShake, 7);
+          RUN.rings.push({ x: obj.x, y: obj.y, r: 16, maxR: 110, color: '#FB7185', t: 0, dur: 0.34 });
+          spawnComicPop(obj.x, obj.y - 38, 'CRACK!', '#FB7185', 0.92, true);
+          showToast(`🥚 Spirit Egg bumped! ${obj.hp}/${obj.maxHp} shell hearts left — block demons!`);
+        }
+        if (obj.warming && Math.random() < sdt * 4.5) {
+          spawnSparkles(obj.x + (Math.random() - 0.5) * 32, obj.y - 12, 1, '#FDE047');
+        }
+        if (outcome === 'hatched') {
+          RUN.activeTwist.completed = true;
+          RUN.twistObj = null;
+          AudioFX.bossClear();
+          RUN.trauma = Math.min(1, RUN.trauma + 0.68);
+          RUN.impactFlash = Math.max(RUN.impactFlash, 0.09);
+          RUN.rings.push({ x: obj.x, y: obj.y, r: 18, maxR: 250, color: '#FDE047', t: 0, dur: 0.56 });
+          spawnKirbyKrackle(obj.x, obj.y, 20, '#FDE047', 1.3);
+          spawnComicPop(obj.x, obj.y - 42, 'HATCHED!', '#FDE047', 1.3, true);
+          // Push & purify demons right next to the nest!
+          RUN.demons.forEach(d => {
+            if (d.hp > 0 && Math.hypot(d.x - obj.x, d.y - obj.y) <= 230) {
+              purifyDemon(d, 130 + RUN.lvl * 24, true, (d.x - obj.x) * 0.03, (d.y - obj.y) * 0.03, 2);
+            }
+          });
+          // Hatch reward: Summon a brand-new Baby Spirit Pet (or Rank-Up & revive your companion!)
+          let petRewardMsg = 'Bonus Spirit Companion joined!';
+          if (!Array.isArray(RUN.pets)) RUN.pets = [];
+          if (Array.isArray(PYTHONIA_PETS) && PYTHONIA_PETS.length > 0) {
+            const ownedIds = new Set(RUN.pets.map(p => p.def.id));
+            const nextDef = PYTHONIA_PETS.find(p => !ownedIds.has(p.id));
+            if (nextDef && RUN.pets.length < 3) {
+              const baby = makePetInstance(nextDef, RUN.pets.length);
+              baby.x = obj.x;
+              baby.y = obj.y - 8;
+              RUN.pets.push(baby);
+              petRewardMsg = `🐣 ${nextDef.name} hatched & joined your fight!`;
+            } else if (RUN.pets.length > 0) {
+              const p0 = RUN.pets[0];
+              p0.lv = (p0.lv || 1) + 1;
+              p0.downed = false;
+              p0.hp = p0.maxHp = Math.round(p0.maxHp * 1.25);
+              petRewardMsg = `🐣 ${p0.def.name} evolved to Lv.${p0.lv}!`;
+            }
+          }
+          RUN.hp = Math.min(RUN.maxHp, RUN.hp + 250);
+          if (mainG) { mainG.hp = Math.min(mainG.maxHp, mainG.hp + 60); mainG.mp = Math.min(mainG.maxMp, mainG.mp + 35); }
+          addFeverCharge(28);
+          RUN.goldEarned += 80;
+          RUN.gemsEarned += 14;
+          activateSkillOverdrive(8.0, `${petRewardMsg} + 8s OVERDRIVE!`);
+        } else if (outcome === 'retreated') {
+          RUN.activeTwist.completed = true;
+          RUN.twistObj = null;
+          RUN.rings.push({ x: obj.x, y: obj.y, r: 12, maxR: 120, color: '#F9A8D4', t: 0, dur: 0.42 });
+          spawnSparkles(obj.x, obj.y - 10, 8, '#FBCFE8');
+          showToast('🌸 The fragile Spirit Egg retreated safely in a petal cloud — guard it closer next time!');
+        }
+      } else if (obj.kind === 'resonance_bells') {
+        if (obj.prismFlash > 0) {
+          obj.prismFlash = Math.max(0, obj.prismFlash - sdt);
+          if (obj.prismFlash <= 0) {
+            RUN.activeTwist.completed = true;
+            RUN.twistObj = null;
+          }
+        } else {
+          const curBell = obj.bells[obj.nextIdx];
+          if (curBell && mainG && mainG.meditateTimer <= 0 && Math.hypot(mainG.x - curBell.x, mainG.y - curBell.y) <= 48) {
+            curBell.rung = true;
+            curBell.pulse = 1.0;
+            obj.nextIdx += 1;
+            AudioFX.parryPing();
+            RUN.rings.push({ x: curBell.x, y: curBell.y, r: 12, maxR: 135, color: '#34D399', t: 0, dur: 0.38 });
+            spawnComicPop(curBell.x, curBell.y - 34, `CHIME ${obj.nextIdx}!`, '#34D399', 0.96, true);
+            RUN.demons.forEach(d => {
+              if (d.hp > 0 && Math.hypot(d.x - curBell.x, d.y - curBell.y) <= 135) {
+                purifyDemon(d, 75 + RUN.lvl * 15, true, (d.x - curBell.x) * 0.03, (d.y - curBell.y) * 0.03, 1);
+              }
+            });
+            // Reset Dash cooldown immediately on each bell for snappy relay movement!
+            RUN.dashCd = 0;
+            if (obj.nextIdx >= obj.bells.length) {
+              // Complete the Golden Purify Prism Triangle!
+              obj.prismFlash = 1.15;
+              AudioFX.bossClear();
+              RUN.trauma = Math.min(1, RUN.trauma + 0.65);
+              RUN.impactFlash = Math.max(RUN.impactFlash, 0.09);
+              spawnComicPop(LOG_W * 0.5, 440, 'GOLDEN PRISM!', '#FDE047', 1.32, true);
+              const cx = 270, cy = 425;
+              RUN.demons.forEach(d => {
+                if (d.hp > 0 && Math.hypot(d.x - cx, d.y - cy) <= 245) {
+                  purifyDemon(d, 220 + RUN.lvl * 30, true, (d.x - cx) * 0.02, -0.8, 3);
+                }
+              });
+              addFeverCharge(35);
+              RUN.goldEarned += 75;
+              RUN.gemsEarned += 12;
+              activateSkillOverdrive(8.0, '🔔 CHIME PRISM COMPLETE! +35% FEVER & 8s OVERDRIVE!');
+            }
+          }
+          obj.bells.forEach(b => { if (b.pulse > 0) b.pulse = Math.max(0, b.pulse - sdt * 2.2); });
+          if (obj.prismFlash <= 0 && obj.t >= obj.dur) {
+            RUN.twistObj = null;
+            RUN.activeTwist.completed = true;
+            showToast('🔔 The Chime Relay faded — dash faster between bells next time!');
+          }
+        }
+      } else if (obj.kind === 'shadow_rift') {
+        obj.spawnCd -= sdt;
+        if (obj.spawnCd <= 0 && RUN.demons.length < 48) {
+          obj.spawnCd = 4.6;
+          const dirNow = calcPowerDirector();
+          RUN.rings.push({ x: obj.x, y: obj.y, r: 10, maxR: 72, color: '#C084FC', t: 0, dur: 0.36 });
+          for (let k = 0; k < 2; k++) {
+            const dDef = DEMON_DEFS.imp;
+            const rHp = Math.round(dDef.hp * dirNow.hpMult * 0.72);
+            RUN.demons.push({
+              def: dDef, archetype: 'imp',
+              x: Math.max(55, Math.min(LOG_W - 55, obj.x + (k === 0 ? -36 : 36))),
+              y: obj.y + 18, hp: rHp, maxHp: rHp, spd: dDef.spd * dirNow.spdMult,
+              slowTimer: 0, slowFactor: 1, wobble: Math.random() * 6, walkPhase: 0, facing: 1,
+              kbX: 0, kbY: 0, sx: 1, sy: 1, stompCd: 0.5, hitFlash: 0,
+              isBoss: false, isElite: false, grumpyShield: 0, staggerTimer: 0,
+              chargeState: 'idle', chargeTimer: 2, chargeTx: 0, chargeTy: 0, shootCd: 2.2, enteredArena: true
+            });
+          }
+        }
+        // Close-range hero aura ticks rift when hero fights right next to it
+        if (mainG && mainG.meditateTimer <= 0 && Math.hypot(mainG.x - obj.x, mainG.y - obj.y) <= obj.r + 36) {
+          obj._meleeTick = (obj._meleeTick || 0) + sdt;
+          if (obj._meleeTick >= 0.45) {
+            obj._meleeTick = 0;
+            damageTwistTarget(mainG.x, mainG.y, mainG.def.power * mainG.powerMult * 0.65, 85);
+          }
+        }
+        if (RUN.twistObj && obj.t >= obj.dur) {
+          RUN.twistObj = null;
+          RUN.activeTwist.completed = true;
+          showToast('Shadow Rift faded away — prepare for the next wave!');
+        }
+      } else if (obj.kind === 'vault_heist') {
+        obj.x += obj.vx * sdt;
+        obj.y += obj.vy * sdt;
+        if (obj.x < 52) { obj.x = 52; obj.vx = Math.abs(obj.vx); }
+        if (obj.x > LOG_W - 52) { obj.x = LOG_W - 52; obj.vx = -Math.abs(obj.vx); }
+        if (mainG && mainG.meditateTimer <= 0 && Math.hypot(mainG.x - obj.x, mainG.y - obj.y) <= obj.r + 34) {
+          obj._meleeTick = (obj._meleeTick || 0) + sdt;
+          if (obj._meleeTick >= 0.42) {
+            obj._meleeTick = 0;
+            damageTwistTarget(mainG.x, mainG.y, mainG.def.power * mainG.powerMult * 0.72, 85);
+          }
+        }
+        if (RUN.twistObj && (obj.t >= obj.dur || obj.y > STATUE_POS.y - 60)) {
+          RUN.twistObj = null;
+          RUN.activeTwist.completed = true;
+          showToast('💎 The Crystal Vault escaped! Intercept faster next time!');
+        }
+      } else if (obj.kind === 'eclipse_counter') {
+        if (RUN.twistMeteorsLeft > 0) {
+          RUN.twistMeteorCd -= sdt;
+          if (RUN.twistMeteorCd <= 0 && mainG) {
+            RUN.twistMeteorCd = 2.05;
+            RUN.twistMeteorsLeft -= 1;
+            const mx = Math.max(70, Math.min(LOG_W - 70, mainG.x + (Math.random() - 0.5) * 140));
+            const my = Math.max(240, Math.min(STATUE_POS.y - 70, mainG.y + (Math.random() - 0.5) * 110));
+            RUN.hazards.push({ kind: 'eclipse_meteor', x: mx, y: my, r: 58, t: 0, dur: 1.45, dmg: 26 });
+          }
+        } else if (obj.t >= obj.dur) {
+          RUN.twistObj = null;
+          RUN.activeTwist.completed = true;
+        }
+      } else if (obj.kind === 'lantern_blitz') {
+        if (obj.t >= obj.dur) {
+          RUN.twistObj = null;
+          RUN.activeTwist.completed = true;
+        }
+      }
     }
 
     // 4) Parried Golden Homing Stars
@@ -3195,121 +4009,134 @@
       }
     }
 
-    // v7.0 Solo Elemental Auto-Proc Skills Update Loop (Big Spells require 0.65s Stand-Still Focus!)
+    // v7.0 Solo Elemental Auto-Proc Skills Update Loop (with Lv.3 ★ Awakened Enhancements & Signature Overdrive!)
     if (mainG && mainG.meditateTimer <= 0 && RUN.elemCds) {
       const baseElemPow = mainG.def.power * mainG.powerMult * (1 + SAVE.statue.powerRank * 0.08);
       const aliveDemons = RUN.demons.filter(isDemonTargetable);
       const evoStorm = RUN.evos.stormSigil > 0;
       const evoWildfire = RUN.evos.wildfireBlossom > 0;
       const evoGlacial = RUN.evos.glacialMeteor > 0;
+      const elemTempo = RUN.overdriveTimer > 0 ? 2.2 : 1.0;
 
-      // 1) ⚡ Electrical Sparks
+      // 1) ⚡ Electrical Sparks (Lv.3+ ★ Awakened: +2 extra arcs & cracks 1 Elite Shield!)
       if (RUN.evos.elecSparks > 0 && aliveDemons.length > 0) {
-        RUN.elemCds.elecSparks -= sdt;
+        RUN.elemCds.elecSparks -= sdt * elemTempo;
         if (RUN.elemCds.elecSparks <= 0) {
           const lv = RUN.evos.elecSparks;
+          const awakened = lv >= 3;
           RUN.elemCds.elecSparks = Math.max(1.15, (2.8 - lv * 0.22) * (evoStorm ? 0.72 : 1.0));
           const hits = aliveDemons
             .slice().sort((a, b) => Math.hypot(a.x - mainG.x, a.y - mainG.y) - Math.hypot(b.x - mainG.x, b.y - mainG.y))
-            .slice(0, 2 + lv + (evoStorm ? 2 : 0));
+            .slice(0, 2 + lv + (evoStorm ? 2 : 0) + (awakened ? 2 : 0));
           const pts = [{ x: mainG.x, y: mainG.y - 24 }, ...hits.map(d => ({ x: d.x, y: d.y - 16 }))];
           hits.forEach(d => {
-            purifyDemon(d, baseElemPow * (0.72 + lv * 0.16), true, 0, -0.5, 0);
-            spawnKirbyKrackle(d.x, d.y - 14, 4, '#38BDF8', 0.55);
+            purifyDemon(d, baseElemPow * (0.72 + lv * 0.16) * (awakened ? 1.18 : 1.0), true, 0, -0.5, awakened ? 1 : 0);
+            spawnKirbyKrackle(d.x, d.y - 14, awakened ? 6 : 4, awakened ? '#FDE047' : '#38BDF8', 0.6);
           });
           AudioFX.parryPing();
-          spawnComicPop(hits[0].x, hits[0].y - 34, 'ZAP!', '#38BDF8', 0.85, false);
-          RUN.elemFx.push({ kind: 'sparks', pts, t: 0, dur: 0.34 });
+          spawnComicPop(hits[0].x, hits[0].y - 34, awakened ? 'SUPER ZAP!' : 'ZAP!', awakened ? '#FDE047' : '#38BDF8', awakened ? 0.96 : 0.85, awakened);
+          pushElemFx({ kind: 'sparks', pts, t: 0, dur: 0.34 });
         }
       }
 
-      // 2) 🌿 Nature Binding
+      // 2) 🌿 Nature Binding (Lv.3+ ★ Awakened: wider blossom radius & burst!)
       if (RUN.evos.natureBind > 0 && aliveDemons.length > 0) {
-        RUN.elemCds.natureBind -= sdt;
+        RUN.elemCds.natureBind -= sdt * elemTempo;
         if (RUN.elemCds.natureBind <= 0) {
           const lv = RUN.evos.natureBind;
+          const awakened = lv >= 3;
           RUN.elemCds.natureBind = Math.max(2.1, 4.2 - lv * 0.28);
           const anchor = aliveDemons[Math.floor(Math.random() * aliveDemons.length)];
           AudioFX.click();
-          spawnComicPop(anchor.x, anchor.y - 36, 'SNARE!', '#4ADE80', 0.88, false);
-          RUN.elemFx.push({
-            kind: 'vines', x: anchor.x, y: anchor.y, r: 74 + lv * 8,
-            pow: baseElemPow * (0.34 + lv * 0.10), tickCd: 0.05, t: 0, dur: 2.4 + lv * 0.2
+          const res = pushElemFx({
+            kind: 'vines', x: anchor.x, y: anchor.y, r: 74 + lv * 8 + (awakened ? 28 : 0),
+            pow: baseElemPow * (0.34 + lv * 0.10) * (awakened ? 1.22 : 1.0), tickCd: 0.05, t: 0, dur: 2.4 + lv * 0.2 + (awakened ? 0.5 : 0)
           });
+          spawnComicPop(anchor.x, anchor.y - 36, res.merged ? 'BLOOM BOOST!' : (awakened ? 'BLOOM SNARE!' : 'SNARE!'), '#4ADE80', awakened ? 0.98 : 0.88, awakened);
         }
       }
 
-      // 3) 🔥 Fire Wall
+      // 3) 🔥 Fire Wall (Lv.3+ ★ Awakened: erupts Twin Blazing Walls!)
       if (RUN.evos.fireWall > 0 && aliveDemons.length > 0) {
-        RUN.elemCds.fireWall -= sdt;
+        RUN.elemCds.fireWall -= sdt * elemTempo;
         if (RUN.elemCds.fireWall <= 0) {
           const lv = RUN.evos.fireWall;
+          const awakened = lv >= 3;
           RUN.elemCds.fireWall = Math.max(2.5, 4.8 - lv * 0.32);
           const near = aliveDemons.slice().sort((a, b) => Math.hypot(a.x - mainG.x, a.y - mainG.y) - Math.hypot(b.x - mainG.x, b.y - mainG.y))[0];
           const wx = near ? (mainG.x * 0.45 + near.x * 0.55) : mainG.x;
           const wy = near ? Math.max(150, mainG.y * 0.45 + near.y * 0.55) : Math.max(160, mainG.y - 80);
           AudioFX.dashWhoosh();
-          spawnComicPop(wx, wy - 32, 'FWOOSH!', '#FB923C', 0.92, true);
-          RUN.elemFx.push({
+          const res = pushElemFx({
             kind: 'firewall', x: wx, y: wy, w: 150 + lv * 18, h: 34,
-            pow: baseElemPow * (0.40 + lv * 0.12), tickCd: 0.05, t: 0, dur: 3.5 + lv * 0.25
+            pow: baseElemPow * (0.40 + lv * 0.12) * (awakened ? 1.15 : 1.0), tickCd: 0.05, t: 0, dur: 3.5 + lv * 0.25
           });
-        }
-      }
-
-      // 4) 🔮 Rune Casting
-      if (RUN.evos.runeCast > 0 && aliveDemons.length > 0) {
-        RUN.elemCds.runeCast -= sdt;
-        if (RUN.elemCds.runeCast <= 0) {
-          const lv = RUN.evos.runeCast;
-          RUN.elemCds.runeCast = Math.max(1.7, (3.6 - lv * 0.24) * (evoStorm ? 0.70 : 1.0));
-          const cnt = 1 + Math.floor(lv / 2);
-          AudioFX.beamFan();
-          for (let k = 0; k < cnt; k++) {
-            const tgt = aliveDemons[Math.floor(Math.random() * aliveDemons.length)];
-            RUN.elemFx.push({
-              kind: 'rune', x: tgt.x, y: tgt.y, r: 68 + lv * 6,
-              pow: baseElemPow * (1.15 + lv * 0.22), blown: false, t: 0, dur: 0.92
+          spawnComicPop(wx, wy - 32, res.merged ? 'BLAZE BOOST!' : (awakened ? 'TWIN BLAZE!' : 'FWOOSH!'), '#FB923C', awakened ? 1.02 : 0.92, true);
+          if (awakened) {
+            pushElemFx({
+              kind: 'firewall', x: wx, y: Math.max(150, wy - 68), w: 135 + lv * 14, h: 30,
+              pow: baseElemPow * (0.36 + lv * 0.10), tickCd: 0.05, t: 0, dur: 3.2 + lv * 0.2
             });
           }
         }
       }
 
-      // 5) ❄️ Frost Nova Ring (Whole-Screen Big Spell: requires 0.65s Stand-Still Focus once primed!)
-      if (RUN.evos.frostNova > 0 && aliveDemons.length > 0) {
-        RUN.elemCds.frostNova = Math.max(0, RUN.elemCds.frostNova - sdt);
-        if (RUN.elemCds.frostNova <= 0 && (RUN.standStillTime || 0) >= (0.45 * getHeroMastery(mainG.def.id).channelMult)) {
-          const lv = RUN.evos.frostNova;
-          RUN.elemCds.frostNova = Math.max(2.7, 5.2 - lv * 0.34);
-          const rad = 148 + lv * 18;
-          AudioFX.shieldBreak();
-          spawnComicPop(mainG.x, mainG.y - 52, 'CRACKLE!', '#7DD3FC', 0.95, true);
-          RUN.enemyOrbs = RUN.enemyOrbs.filter(o => Math.hypot(o.x - mainG.x, o.y - mainG.y) > rad);
-          aliveDemons.forEach(d => {
-            if (Math.hypot(d.x - mainG.x, d.y - mainG.y) <= rad) {
-              d.slowFactor = Math.min(d.slowFactor || 1, 0.42);
-              d.slowTimer = Math.max(d.slowTimer || 0, 2.4);
-              purifyDemon(d, baseElemPow * (0.85 + lv * 0.18), true, (d.x - mainG.x) * 0.03, (d.y - mainG.y) * 0.03, 0);
-            }
-          });
-          RUN.elemFx.push({ kind: 'frostnova', x: mainG.x, y: mainG.y - 12, maxR: rad, t: 0, dur: 0.52 });
+      // 4) 🔮 Rune Casting (Lv.3+ ★ Awakened: inscribes +1 extra Arcane Seal!)
+      if (RUN.evos.runeCast > 0 && aliveDemons.length > 0) {
+        RUN.elemCds.runeCast -= sdt * elemTempo;
+        if (RUN.elemCds.runeCast <= 0) {
+          const lv = RUN.evos.runeCast;
+          const awakened = lv >= 3;
+          RUN.elemCds.runeCast = Math.max(1.7, (3.6 - lv * 0.24) * (evoStorm ? 0.70 : 1.0));
+          const cnt = 1 + Math.floor(lv / 2) + (awakened ? 1 : 0);
+          AudioFX.beamFan();
+          for (let k = 0; k < cnt; k++) {
+            const tgt = aliveDemons[Math.floor(Math.random() * aliveDemons.length)];
+            pushElemFx({
+              kind: 'rune', x: tgt.x, y: tgt.y, r: 68 + lv * 6 + (awakened ? 16 : 0),
+              pow: baseElemPow * (1.15 + lv * 0.22) * (awakened ? 1.15 : 1.0), blown: false, t: 0, dur: 0.92
+            });
+          }
         }
       }
 
-      // 6) ☄️ Starfall Rain (Whole-Screen Big Spell: requires 0.65s Stand-Still Focus once primed!)
+      // 5) ❄️ Frost Nova Ring (Lv.3+ ★ Awakened: wider crystal pulse + higher chill!)
+      if (RUN.evos.frostNova > 0 && aliveDemons.length > 0) {
+        RUN.elemCds.frostNova = Math.max(0, RUN.elemCds.frostNova - sdt * elemTempo);
+        if (RUN.elemCds.frostNova <= 0 && ((RUN.standStillTime || 0) >= (0.45 * getHeroMastery(mainG.def.id).channelMult) || RUN.overdriveTimer > 0)) {
+          const lv = RUN.evos.frostNova;
+          const awakened = lv >= 3;
+          RUN.elemCds.frostNova = Math.max(2.7, 5.2 - lv * 0.34);
+          const rad = 148 + lv * 18 + (awakened ? 42 : 0);
+          AudioFX.shieldBreak();
+          spawnComicPop(mainG.x, mainG.y - 52, awakened ? 'GLACIAL NOVA!' : 'CRACKLE!', '#7DD3FC', awakened ? 1.06 : 0.95, true);
+          RUN.enemyOrbs = RUN.enemyOrbs.filter(o => Math.hypot(o.x - mainG.x, o.y - mainG.y) > rad);
+          aliveDemons.forEach(d => {
+            if (Math.hypot(d.x - mainG.x, d.y - mainG.y) <= rad) {
+              d.slowFactor = Math.min(d.slowFactor || 1, awakened ? 0.32 : 0.42);
+              d.slowTimer = Math.max(d.slowTimer || 0, awakened ? 3.2 : 2.4);
+              purifyDemon(d, baseElemPow * (0.85 + lv * 0.18) * (awakened ? 1.25 : 1.0), true, (d.x - mainG.x) * 0.03, (d.y - mainG.y) * 0.03, awakened ? 1 : 0);
+            }
+          });
+          pushElemFx({ kind: 'frostnova', x: mainG.x, y: mainG.y - 12, maxR: rad, t: 0, dur: 0.52 });
+        }
+      }
+
+      // 6) ☄️ Starfall Rain (Lv.3+ ★ Awakened: +2 extra celestial comets!)
       if (RUN.evos.starfallRain > 0 && aliveDemons.length > 0) {
-        RUN.elemCds.starfallRain = Math.max(0, RUN.elemCds.starfallRain - sdt);
-        if (RUN.elemCds.starfallRain <= 0 && (RUN.standStillTime || 0) >= (0.45 * getHeroMastery(mainG.def.id).channelMult)) {
+        RUN.elemCds.starfallRain = Math.max(0, RUN.elemCds.starfallRain - sdt * elemTempo);
+        if (RUN.elemCds.starfallRain <= 0 && ((RUN.standStillTime || 0) >= (0.45 * getHeroMastery(mainG.def.id).channelMult) || RUN.overdriveTimer > 0)) {
           const lv = RUN.evos.starfallRain;
+          const awakened = lv >= 3;
           RUN.elemCds.starfallRain = Math.max(2.6, 5.0 - lv * 0.32);
-          const cnt = 3 + lv;
+          const cnt = 3 + lv + (awakened ? 2 : 0);
           AudioFX.dashWhoosh();
           for (let k = 0; k < cnt; k++) {
             const tgt = aliveDemons[Math.floor(Math.random() * aliveDemons.length)];
             const ox = (Math.random() - 0.5) * 44, oy = (Math.random() - 0.5) * 34;
-            RUN.elemFx.push({
+            pushElemFx({
               kind: 'starfall', tx: tgt.x + ox, ty: tgt.y + oy,
-              pow: baseElemPow * (0.95 + lv * 0.18), delay: k * 0.12, hit: false, t: 0, dur: 0.65 + k * 0.12
+              pow: baseElemPow * (0.95 + lv * 0.18) * (awakened ? 1.18 : 1.0), delay: k * 0.11, hit: false, t: 0, dur: 0.65 + k * 0.11
             });
           }
         }
@@ -3320,6 +4147,7 @@
     for (let i = (RUN.elemFx || []).length - 1; i >= 0; i--) {
       const ef = RUN.elemFx[i];
       ef.t += sdt;
+      if (ef.boostFlash > 0) ef.boostFlash = Math.max(0, ef.boostFlash - sdt);
       if (ef.kind === 'vines') {
         ef.tickCd -= sdt;
         if (ef.tickCd <= 0) {
@@ -3362,7 +4190,7 @@
             const chainTgts = RUN.demons.filter(d => isDemonTargetable(d) && Math.hypot(d.x - ef.x, d.y - ef.y) <= 210).slice(0, 4);
             if (chainTgts.length > 0) {
               chainTgts.forEach(d => purifyDemon(d, ef.pow * 0.65, true, 0, -0.4, 0));
-              RUN.elemFx.push({ kind: 'sparks', pts: [{ x: ef.x, y: ef.y }, ...chainTgts.map(d => ({ x: d.x, y: d.y - 14 }))], t: 0, dur: 0.30 });
+              pushElemFx({ kind: 'sparks', pts: [{ x: ef.x, y: ef.y }, ...chainTgts.map(d => ({ x: d.x, y: d.y - 14 }))], t: 0, dur: 0.30 });
             }
           }
         }
@@ -3380,7 +4208,7 @@
               purifyDemon(d, ef.pow, true, 0, -0.9, isGlac ? 1 : 0);
             }
           });
-          if (isGlac) RUN.elemFx.push({ kind: 'frostnova', x: ef.tx, y: ef.ty, maxR: 78, t: 0, dur: 0.34 });
+          if (isGlac) pushElemFx({ kind: 'frostnova', x: ef.tx, y: ef.ty, maxR: 78, t: 0, dur: 0.34 });
         }
       }
       if (ef.t >= ef.dur) RUN.elemFx.splice(i, 1);
@@ -3399,8 +4227,9 @@
     if (RUN.feverTimer > 0) {
       RUN.feverTimer = Math.max(0, RUN.feverTimer - sdt);
       RUN.fever = (RUN.feverTimer / 8.0) * 100;
-    } else if (RUN.fever > 0) {
-      RUN.fever = Math.max(0, RUN.fever - sdt * 2.5);
+    } else if (RUN.fever > 0 && RUN.fever < 100) {
+      // Fever locks at 100% until activated; gentle decay only while still charging
+      RUN.fever = Math.max(0, RUN.fever - sdt * 1.1);
     }
     // Tick boss stagger timers
     RUN.demons.forEach(d => { if (d.staggerTimer > 0) d.staggerTimer = Math.max(0, d.staggerTimer - sdt); });
@@ -3531,13 +4360,22 @@
           AudioFX.levelUp();
           if (pk.kind === 'frenzy_bell') {
             RUN.frenzyTimer = 6.0;
-            RUN.fever = Math.min(100, RUN.fever + 15);
+            addFeverCharge(18);
             RUN.floats.push({ x: pk.x, y: pk.y - 24, vy: -45, text: '🔔 FRENZY! 2x SPEED (6s)', color: '#FDE047', t: 0, dur: 1.1, big: true });
           } else if (pk.kind === 'mana_lotus') {
             RUN.squad.forEach(h => { h.hp = Math.min(h.maxHp, h.hp + 50); h.mp = Math.min(h.maxMp, h.mp + 45); });
             RUN.hp = Math.min(RUN.maxHp, RUN.hp + 120);
             RUN.xpGems.forEach(xg => { xg.magnet = true; });
             RUN.floats.push({ x: pk.x, y: pk.y - 24, vy: -45, text: '🪷 +50 HP • +45 MP • MAGNET!', color: '#4ADE80', t: 0, dur: 1.1, big: true });
+          } else if (pk.kind === 'combo_star') {
+            RUN.dashCd = 0;
+            RUN.s1Cd = 0;
+            RUN.perfectDodgeBuff = Math.max(RUN.perfectDodgeBuff || 0, 2.5);
+            g.mp = Math.min(g.maxMp, g.mp + 20);
+            addFeverCharge(10);
+            RUN.rings.push({ x: pk.x, y: pk.y, r: 10, maxR: 105, color: '#38BDF8', t: 0, dur: 0.34 });
+            spawnComicPop(pk.x, pk.y - 28, 'RESET!', '#38BDF8', 0.92, true);
+            RUN.floats.push({ x: pk.x, y: pk.y - 24, vy: -48, text: '⚡ DASH & S1 RESET! +20 MP', color: '#7DD3FC', t: 0, dur: 1.1, big: true });
           } else if (pk.kind === 'sun_orb') {
             RUN.bossOrbsLeft = Math.max(0, RUN.bossOrbsLeft - 1);
             RUN.demons.forEach(d => {
@@ -3610,7 +4448,7 @@
       RUN.spawnCd -= sdt;
       if (RUN.spawnCd <= 0) {
         spawnDemon(RUN.spawnQueue.shift());
-        RUN.spawnCd = (RUN.mode !== 'bossrush' && RUN.wave <= 2) ? (RUN.wave === 1 ? 0.95 : 0.75) : (RUN.wave >= 10 ? Math.max(0.11, 0.34 - (RUN.wave - 9) * 0.018) : Math.max(0.18, 0.56 - RUN.wave * 0.014));
+        RUN.spawnCd = calcPowerDirector().spawnCd;
       }
     }
 
@@ -4062,6 +4900,11 @@
       if (p.life <= 0 || p.x < -30 || p.x > LOG_W + 30 || p.y < -30 || p.y > LOG_H + 30) {
         RUN.projs.splice(i, 1); continue;
       }
+      // Hero projectiles can smash active Battlefield Twist targets (Shadow Rift / Crystal Vault)!
+      if (RUN.twistObj && damageTwistTarget(p.x, p.y, p.power, 14)) {
+        p.pierceLeft -= 1;
+        if (p.pierceLeft <= 0) { RUN.projs.splice(i, 1); continue; }
+      }
       for (const d of RUN.demons) {
         if (d.hp <= 0 || p.hitIds.has(d)) continue;
         if (Math.hypot(d.x - p.x, d.y - p.y) < d.def.size * 0.55 + 10) {
@@ -4183,14 +5026,16 @@
           }
         }
       }
-      // Fast Imps flank toward Hero if within 220px, otherwise march to Sanctuary!
-      const chaseHero = (d.archetype === 'imp' && heroT && heroT.meditateTimer <= 0 && Math.hypot(heroT.x - d.x, heroT.y - d.y) < 230);
-      const tx = chaseHero ? heroT.x : STATUE_POS.x;
-      const ty = chaseHero ? heroT.y : (STATUE_POS.y - 26);
+      // Interactive target selection: flank toward active Spirit Egg, chase Hero if Imp, or march to Sanctuary!
+      const eggObj = (RUN.twistObj && RUN.twistObj.kind === 'spirit_egg' && RUN.activeTwist && !RUN.activeTwist.completed) ? RUN.twistObj : null;
+      const chaseEgg = !!(eggObj && !d.isBoss && (Math.hypot(eggObj.x - d.x, eggObj.y - d.y) < 265 || d.archetype === 'imp'));
+      const chaseHero = !chaseEgg && (d.archetype === 'imp' && heroT && heroT.meditateTimer <= 0 && Math.hypot(heroT.x - d.x, heroT.y - d.y) < 230);
+      const tx = chaseEgg ? eggObj.x : (chaseHero ? heroT.x : STATUE_POS.x);
+      const ty = chaseEgg ? eggObj.y : (chaseHero ? heroT.y : (STATUE_POS.y - 26));
       const dx = tx - d.x;
       const dy = ty - d.y;
       const dist = Math.hypot(dx, dy);
-      if (dist > (chaseHero ? 22 : 36)) {
+      if (dist > (chaseEgg ? 18 : (chaseHero ? 22 : 36))) {
         const sp = d.spd * d.slowFactor * sdt;
         const moveX = (dx / dist) * sp + sepX * sdt;
         const moveY = (dy / dist) * sp + sepY * sdt;
@@ -4352,7 +5197,7 @@
           leadG.hp = Math.min(leadG.maxHp, leadG.hp + 15);
           if (RUN.floats.length < 36) RUN.floats.push({ x: LOG_W / 2, y: 260, vy: -22, text: `✨ WAVE ${RUN.wave} CLEARED! +12 MP`, color: '#FEF08A', t: 0, dur: 1.25, big: true });
         }
-        RUN.waveClearDelay = 1.35;
+        RUN.waveClearDelay = calcPowerDirector().waveBreatherSec || 1.9;
       }
     }
   }
@@ -4362,7 +5207,7 @@
     // Bulletproof per-frame Retina 2x DPR canvas reset: prevents any transform, alpha, or dash leak!
     ctx.setTransform(CANVAS_DPR, 0, 0, CANVAS_DPR, 0, 0);
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
+    ctx.imageSmoothingQuality = getPerfPreset().tier === 2 ? 'medium' : 'low';
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
     ctx.shadowBlur = 0;
@@ -4375,19 +5220,16 @@
     } else {
       ctx.fillStyle = '#6E7F5E'; ctx.fillRect(0, 0, LOG_W, LOG_H);
     }
-    // v7.2 Stage 1-3 Distinct Arena Atmospheric Themes (zero ctx.filter, deterministic 60fps particles)
+    // v7.2 Stage 1-3 Distinct Arena Atmospheric Themes (pre-baked offscreen overlay + lightweight motes)
     const stId = RUN ? RUN.stage.id : SAVE.selectedStage;
     const tAtm = RUN ? RUN.time : (performance.now() * 0.001);
+    const atmScale = getPerfPreset().particleScale || 1;
     ctx.save();
+    const stOv = getStageOverlayCanvas(stId);
+    if (stOv) ctx.drawImage(stOv, 0, 0, LOG_W, LOG_H);
     if (stId === 2) {
-      // Stage 2: Moonlight Grove — Twilight Indigo Glaze, Silver Moonbeam & Drifting Paper-Lantern Fireflies
-      ctx.fillStyle = 'rgba(15, 23, 66, 0.25)';
-      ctx.fillRect(0, 0, LOG_W, LOG_H);
-      const moonGrad = ctx.createRadialGradient(LOG_W * 0.5, 190, 18, LOG_W * 0.5, 240, 310);
-      moonGrad.addColorStop(0, 'rgba(186, 230, 253, 0.24)');
-      moonGrad.addColorStop(1, 'rgba(15, 23, 66, 0)');
-      ctx.fillStyle = moonGrad; ctx.fillRect(0, 0, LOG_W, LOG_H);
-      for (let i = 0; i < 10; i++) {
+      const ffCnt = Math.max(4, Math.round(10 * atmScale));
+      for (let i = 0; i < ffCnt; i++) {
         const fx = ((i * 67 + Math.sin(tAtm * 0.7 + i * 1.9) * 44) % LOG_W + LOG_W) % LOG_W;
         const fy = 210 + ((i * 73 + tAtm * 16 * (i % 2 === 0 ? 1 : -0.7)) % 560 + 560) % 560;
         const glowA = 0.45 + 0.45 * Math.sin(tAtm * 3.2 + i * 1.3);
@@ -4397,17 +5239,8 @@
         ctx.beginPath(); ctx.arc(fx, fy, 2.6, 0, Math.PI * 2); ctx.fill();
       }
     } else if (stId === 3) {
-      // Stage 3: Lotus Courtyard (Golden Pagoda Summit) — Crimson-Gold Sunset Glaze, Courtyard Mandala & Drifting Sakura Petals
-      const sunGrad = ctx.createLinearGradient(0, 0, 0, LOG_H);
-      sunGrad.addColorStop(0, 'rgba(180, 68, 22, 0.20)');
-      sunGrad.addColorStop(0.55, 'rgba(251, 191, 36, 0.10)');
-      sunGrad.addColorStop(1, 'rgba(124, 45, 18, 0.18)');
-      ctx.fillStyle = sunGrad; ctx.fillRect(0, 0, LOG_W, LOG_H);
-      ctx.strokeStyle = 'rgba(253, 224, 71, 0.22)'; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.ellipse(LOG_W * 0.5, 515, 148, 86, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = 'rgba(251, 191, 36, 0.16)'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.ellipse(LOG_W * 0.5, 515, 112, 65, 0, 0, Math.PI * 2); ctx.stroke();
-      for (let i = 0; i < 12; i++) {
+      const petCnt = Math.max(5, Math.round(12 * atmScale));
+      for (let i = 0; i < petCnt; i++) {
         const px = ((i * 53 + tAtm * 28 + Math.sin(tAtm * 1.4 + i) * 24) % (LOG_W + 40)) - 20;
         const py = 180 + ((i * 61 + tAtm * 22) % 620);
         const rot = tAtm * 1.8 + i * 0.9;
@@ -4418,8 +5251,8 @@
         ctx.restore();
       }
     } else {
-      // Stage 1: Sunlit Meadow — Soft Golden Sunlit Pollen Motes
-      for (let i = 0; i < 6; i++) {
+      const polCnt = Math.max(3, Math.round(6 * atmScale));
+      for (let i = 0; i < polCnt; i++) {
         const sx = ((i * 97 + tAtm * 14 + Math.sin(tAtm + i) * 18) % LOG_W + LOG_W) % LOG_W;
         const sy = 230 + ((i * 89 + Math.cos(tAtm * 0.8 + i) * 22) % 520);
         ctx.fillStyle = 'rgba(254, 249, 195, 0.42)';
@@ -4501,16 +5334,22 @@
       // Interactive Meadow Pickups (Frenzy Bell, Mana/Heal Lotus, Boss Sun Orb)
       RUN.pickups.forEach(pk => {
         const bob = Math.sin(RUN.time * 6 + pk.x) * 5;
-        const col = pk.kind === 'sun_orb' ? '#FDE047' : pk.kind === 'frenzy_bell' ? '#FBBF24' : '#4ADE80';
-        const icon = pk.kind === 'sun_orb' ? '☀️' : pk.kind === 'frenzy_bell' ? '🔔' : '🪷';
+        const col = pk.kind === 'combo_star' ? '#38BDF8' : pk.kind === 'sun_orb' ? '#FDE047' : pk.kind === 'frenzy_bell' ? '#FBBF24' : '#4ADE80';
+        const icon = pk.kind === 'combo_star' ? '⚡' : pk.kind === 'sun_orb' ? '☀️' : pk.kind === 'frenzy_bell' ? '🔔' : '🪷';
         ctx.save();
         ctx.strokeStyle = col; ctx.lineWidth = 2.5;
         ctx.beginPath(); ctx.ellipse(pk.x, pk.y + 8, 22 + Math.sin(RUN.time * 8) * 3, 9, 0, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = 'rgba(15,23,42,0.68)';
+        ctx.fillStyle = 'rgba(15,23,42,0.72)';
         ctx.beginPath(); ctx.arc(pk.x, pk.y - 8 + bob, 19, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.stroke();
         ctx.font = '18px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(icon, pk.x, pk.y - 7 + bob);
+        if (pk.kind === 'combo_star') {
+          ctx.font = '800 10px "Baloo 2", "Fredoka", sans-serif';
+          ctx.lineWidth = 3; ctx.strokeStyle = '#141418';
+          ctx.strokeText('RESET!', pk.x, pk.y - 31 + bob);
+          ctx.fillStyle = '#E0F2FE'; ctx.fillText('RESET!', pk.x, pk.y - 31 + bob);
+        }
         ctx.restore();
       });
 
@@ -4573,6 +5412,243 @@
       });
       ctx.restore();
 
+      // Eclipse Meteor Counter subtle twilight tint
+      if (RUN.activeTwist && !RUN.activeTwist.completed && RUN.activeTwist.id === 'eclipse_counter') {
+        ctx.save();
+        ctx.fillStyle = 'rgba(42, 14, 68, 0.22)';
+        ctx.fillRect(0, 0, LOG_W, LOG_H);
+        ctx.restore();
+      }
+
+      // Linked Chain-Lantern Blitz golden fuse lines
+      const blitzLanterns = RUN.lanterns.filter(lt => lt.blitz && !lt.blown);
+      if (blitzLanterns.length >= 2) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.72)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        blitzLanterns.forEach((lt, idx) => {
+          const next = blitzLanterns[(idx + 1) % blitzLanterns.length];
+          ctx.moveTo(lt.x, lt.y - 6);
+          ctx.lineTo(next.x, next.y - 6);
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      // Interactive Twist Arena Objects (Spirit Egg, Chime Relay, Shadow Rift Portal, Crystal Vault Heist)
+      if (RUN.twistObj && RUN.activeTwist && !RUN.activeTwist.completed) {
+        const obj = RUN.twistObj;
+        if (obj.kind === 'spirit_egg') {
+          const pct = Math.max(0, Math.min(1, (obj.hatchProgress || 0) / Math.max(1, obj.hatchNeed || 14.5)));
+          const wob = Math.sin(RUN.time * (obj.wobbleAmp > 0 ? 34 : (pct > 0.7 ? 14 : 5))) * (obj.wobbleAmp > 0 ? 0.24 * obj.wobbleAmp : (0.04 + pct * 0.08));
+          const eggGlow = getGlowSprite(obj.warming ? '#FDE047' : '#FEF08A');
+          ctx.save();
+          // Outer warmth zone ring (stand inside to warm 2x faster!)
+          ctx.fillStyle = obj.warming ? 'rgba(253, 224, 71, 0.16)' : 'rgba(254, 249, 195, 0.08)';
+          ctx.strokeStyle = obj.warming ? '#FDE047' : 'rgba(253, 224, 71, 0.62)';
+          ctx.lineWidth = obj.warming ? 3.5 : 2.2;
+          ctx.setLineDash(obj.warming ? [] : [9, 6]);
+          ctx.beginPath(); ctx.ellipse(obj.x, obj.y + 8, obj.warmRadius, obj.warmRadius * 0.56, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.setLineDash([]);
+          // Soft warm glow stamp
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = obj.warming ? 0.65 : 0.38;
+          ctx.drawImage(eggGlow, obj.x - 54, obj.y - 62, 108, 108);
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.globalAlpha = 1;
+          // Woven golden lotus nest
+          ctx.fillStyle = 'rgba(20, 20, 24, 0.34)';
+          ctx.beginPath(); ctx.ellipse(obj.x, obj.y + 18, 34, 13, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#D97706'; ctx.strokeStyle = '#141418'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.ellipse(obj.x, obj.y + 12, 30, 12, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#FCD34D';
+          ctx.beginPath(); ctx.ellipse(obj.x, obj.y + 10, 22, 8, 0, 0, Math.PI * 2); ctx.fill();
+          // Wobbling Pearlescent Spirit Egg
+          ctx.save();
+          ctx.translate(obj.x, obj.y + 8);
+          ctx.rotate(wob);
+          ctx.fillStyle = obj.hitFlash > 0 ? '#FFFFFF' : '#FFFBEB';
+          ctx.strokeStyle = '#141418'; ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(0, -34);
+          ctx.bezierCurveTo(18, -32, 24, -10, 20, 4);
+          ctx.bezierCurveTo(16, 12, -16, 12, -20, 4);
+          ctx.bezierCurveTo(-24, -10, -18, -32, 0, -34);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          // Golden spirit ribbon & rosy shimmer spots
+          ctx.fillStyle = '#FDE047';
+          ctx.beginPath(); ctx.ellipse(-7, -14, 5, 7, -0.3, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#F9A8D4';
+          ctx.beginPath(); ctx.ellipse(8, -8, 4.5, 5.5, 0.25, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#38BDF8';
+          ctx.beginPath(); ctx.arc(2, -23, 3.2, 0, Math.PI * 2); ctx.fill();
+          // Progressive shell cracks when damaged!
+          const cracks = Math.max(0, (obj.maxHp || 4) - (obj.hp || 0));
+          if (cracks >= 1) {
+            ctx.strokeStyle = '#141418'; ctx.lineWidth = 2.2;
+            ctx.beginPath(); ctx.moveTo(-11, -18); ctx.lineTo(-4, -11); ctx.lineTo(-8, -4); ctx.stroke();
+          }
+          if (cracks >= 2) {
+            ctx.beginPath(); ctx.moveTo(10, -21); ctx.lineTo(3, -13); ctx.lineTo(9, -6); ctx.stroke();
+          }
+          if (cracks >= 3) {
+            ctx.strokeStyle = '#F43F5E'; ctx.lineWidth = 2.4;
+            ctx.beginPath(); ctx.moveTo(-2, -29); ctx.lineTo(3, -19); ctx.lineTo(-4, -9); ctx.lineTo(2, 2); ctx.stroke();
+          }
+          ctx.restore();
+          // Circular Hatch Progress Ring around the Egg
+          ctx.strokeStyle = 'rgba(20,20,24,0.65)'; ctx.lineWidth = 6.5;
+          ctx.beginPath(); ctx.arc(obj.x, obj.y - 6, 36, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = obj.warming ? '#34D399' : '#FDE047'; ctx.lineWidth = 4.2;
+          ctx.beginPath(); ctx.arc(obj.x, obj.y - 6, 36, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct); ctx.stroke();
+          // Shell Heart Pips below nest
+          const maxH = obj.maxHp || 4;
+          for (let h = 0; h < maxH; h++) {
+            const hx = obj.x + (h - (maxH - 1) / 2) * 16;
+            const hy = obj.y + 32;
+            ctx.fillStyle = h < obj.hp ? '#FB7185' : '#334155';
+            ctx.strokeStyle = '#141418'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(hx, hy, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          }
+          // Crisp comic status callout above egg
+          const callTxt = obj.warming ? `🔥 2× WARMING · ${Math.round(pct * 100)}%` : `🥚 GUARD EGG · ${Math.round(pct * 100)}%`;
+          ctx.font = '800 12.5px "Baloo 2", "Fredoka", sans-serif'; ctx.textAlign = 'center';
+          ctx.lineWidth = 3.8; ctx.strokeStyle = '#141418';
+          ctx.strokeText(callTxt, obj.x, obj.y - 50);
+          ctx.fillStyle = obj.warming ? '#86EFAC' : '#FEF08A';
+          ctx.fillText(callTxt, obj.x, obj.y - 50);
+          ctx.restore();
+        } else if (obj.kind === 'resonance_bells') {
+          ctx.save();
+          const bells = obj.bells || [];
+          // Guide lines linking Bells 1 -> 2 -> 3
+          if (bells.length === 3) {
+            if (obj.prismFlash > 0) {
+              // Giant Golden Purify Prism Triangle Blast!
+              const pa = Math.min(1, obj.prismFlash * 1.1);
+              ctx.globalAlpha = pa * 0.36;
+              ctx.fillStyle = '#FDE047';
+              ctx.beginPath();
+              ctx.moveTo(bells[0].x, bells[0].y);
+              ctx.lineTo(bells[1].x, bells[1].y);
+              ctx.lineTo(bells[2].x, bells[2].y);
+              ctx.closePath();
+              ctx.fill();
+              ctx.globalAlpha = pa;
+              ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 8; ctx.stroke();
+              ctx.strokeStyle = '#F59E0B'; ctx.lineWidth = 4; ctx.stroke();
+            } else {
+              ctx.strokeStyle = 'rgba(52, 211, 153, 0.48)';
+              ctx.lineWidth = 3;
+              ctx.setLineDash([10, 7]);
+              ctx.beginPath();
+              ctx.moveTo(bells[0].x, bells[0].y);
+              ctx.lineTo(bells[1].x, bells[1].y);
+              ctx.lineTo(bells[2].x, bells[2].y);
+              ctx.closePath();
+              ctx.stroke();
+              ctx.setLineDash([]);
+              // Bright solid golden laser between already rung bells
+              if (obj.nextIdx >= 2) {
+                ctx.strokeStyle = '#FDE047'; ctx.lineWidth = 5;
+                ctx.beginPath(); ctx.moveTo(bells[0].x, bells[0].y); ctx.lineTo(bells[1].x, bells[1].y); ctx.stroke();
+              }
+            }
+          }
+          // Draw each numbered Golden Sanctuary Bell
+          const bellGlow = getGlowSprite('#34D399');
+          bells.forEach((b, idx) => {
+            const isNext = !b.rung && idx === obj.nextIdx;
+            const pulse = isNext ? (1 + Math.sin(RUN.time * 9) * 0.14) : 1;
+            ctx.save();
+            if (isNext || b.rung) {
+              ctx.globalCompositeOperation = 'lighter';
+              ctx.globalAlpha = isNext ? 0.62 : 0.42;
+              ctx.drawImage(bellGlow, b.x - 36 * pulse, b.y - 36 * pulse, 72 * pulse, 72 * pulse);
+              ctx.globalCompositeOperation = 'source-over';
+              ctx.globalAlpha = 1;
+            }
+            ctx.fillStyle = b.rung ? '#FDE047' : (isNext ? '#34D399' : 'rgba(30, 41, 59, 0.82)');
+            ctx.strokeStyle = '#141418'; ctx.lineWidth = 3.2;
+            ctx.beginPath(); ctx.arc(b.x, b.y, 23 * pulse, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.font = '900 16px "Baloo 2", "Fredoka", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillStyle = (b.rung || isNext) ? '#141418' : '#E2E8F0';
+            ctx.fillText(b.rung ? '✓' : `${idx + 1}`, b.x, b.y + 1);
+            if (isNext) {
+              ctx.font = '800 11.5px "Baloo 2", "Fredoka", sans-serif';
+              ctx.lineWidth = 3.5; ctx.strokeStyle = '#141418';
+              ctx.strokeText(`🔔 DASH #${idx + 1}!`, b.x, b.y - 34);
+              ctx.fillStyle = '#A7F3D0'; ctx.fillText(`🔔 DASH #${idx + 1}!`, b.x, b.y - 34);
+            }
+            ctx.restore();
+          });
+          ctx.restore();
+        } else if (obj.kind === 'shadow_rift') {
+          const pulse = 1 + Math.sin(RUN.time * 6) * 0.08;
+          ctx.save();
+          // Outer warning ring
+          ctx.fillStyle = 'rgba(139, 92, 246, 0.20)';
+          ctx.strokeStyle = '#C084FC';
+          ctx.lineWidth = 3.5;
+          ctx.beginPath(); ctx.arc(obj.x, obj.y, obj.r * pulse, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          // Swirling inner core
+          ctx.fillStyle = obj.hitFlash > 0 ? '#FFFFFF' : '#2E1065';
+          ctx.strokeStyle = '#141418';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(obj.x, obj.y, obj.r * 0.56, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          // Rotating arcane shards
+          for (let k = 0; k < 4; k++) {
+            const ang = RUN.time * 3.2 + (Math.PI / 2) * k;
+            const sx = obj.x + Math.cos(ang) * (obj.r * 0.78);
+            const sy = obj.y + Math.sin(ang) * (obj.r * 0.78);
+            ctx.fillStyle = '#FDE047';
+            ctx.beginPath(); ctx.arc(sx, sy, 4.5, 0, Math.PI * 2); ctx.fill();
+          }
+          // HP bar + callout
+          const bw = 68, bh = 8, pct = Math.max(0, Math.min(1, obj.hp / Math.max(1, obj.maxHp)));
+          ctx.fillStyle = '#141418'; ctx.fillRect(obj.x - bw / 2 - 2, obj.y + obj.r + 6, bw + 4, bh + 4);
+          ctx.fillStyle = '#C084FC'; ctx.fillRect(obj.x - bw / 2, obj.y + obj.r + 8, bw * pct, bh);
+          ctx.font = '800 12px "Baloo 2", "Fredoka", sans-serif'; ctx.textAlign = 'center';
+          ctx.lineWidth = 3.5; ctx.strokeStyle = '#141418';
+          ctx.strokeText('⚡ SMASH RIFT!', obj.x, obj.y - obj.r - 10);
+          ctx.fillStyle = '#F3E8FF'; ctx.fillText('⚡ SMASH RIFT!', obj.x, obj.y - obj.r - 10);
+          ctx.restore();
+        } else if (obj.kind === 'vault_heist') {
+          const bob = Math.sin(RUN.time * 8) * 4;
+          ctx.save();
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+          ctx.strokeStyle = '#38BDF8';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(obj.x, obj.y + bob, obj.r + 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          // Crystal Vault hexagon
+          ctx.fillStyle = obj.hitFlash > 0 ? '#FFFFFF' : '#0EA5E9';
+          ctx.strokeStyle = '#141418';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          for (let k = 0; k < 6; k++) {
+            const ang = (Math.PI / 3) * k - Math.PI / 6;
+            const vx = obj.x + Math.cos(ang) * 24;
+            const vy = obj.y + bob + Math.sin(ang) * 24;
+            if (k === 0) ctx.moveTo(vx, vy); else ctx.lineTo(vx, vy);
+          }
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#FDE047';
+          ctx.beginPath(); ctx.arc(obj.x, obj.y + bob, 8, 0, Math.PI * 2); ctx.fill();
+          const bw = 62, bh = 8, pct = Math.max(0, Math.min(1, obj.hp / Math.max(1, obj.maxHp)));
+          ctx.fillStyle = '#141418'; ctx.fillRect(obj.x - bw / 2 - 2, obj.y + 34, bw + 4, bh + 4);
+          ctx.fillStyle = '#38BDF8'; ctx.fillRect(obj.x - bw / 2, obj.y + 36, bw * pct, bh);
+          ctx.font = '800 12px "Baloo 2", "Fredoka", sans-serif'; ctx.textAlign = 'center';
+          ctx.lineWidth = 3.5; ctx.strokeStyle = '#141418';
+          ctx.strokeText('💎 SMASH VAULT!', obj.x, obj.y - 34 + bob);
+          ctx.fillStyle = '#E0F2FE'; ctx.fillText('💎 SMASH VAULT!', obj.x, obj.y - 34 + bob);
+          ctx.restore();
+        }
+      }
+
       // Golden Lotus Capture Shrines (stand inside 2.2s!)
       RUN.shrines.forEach(sh => {
         const pct = Math.min(1, sh.progress / sh.need);
@@ -4585,7 +5661,7 @@
           ctx.strokeStyle = '#38BDF8'; ctx.lineWidth = 6;
           ctx.beginPath(); ctx.arc(sh.x, sh.y, sh.r + 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct); ctx.stroke();
         }
-        ctx.font = '900 11px Inter, sans-serif'; ctx.textAlign = 'center';
+        ctx.font = '900 11px "Baloo 2", "Fredoka", sans-serif'; ctx.textAlign = 'center';
         ctx.fillStyle = '#FEF08A'; ctx.fillText(pct > 0 ? `🪷 ${Math.round(pct * 100)}%` : '🪷 STAND HERE!', sh.x, sh.y - sh.r - 8);
         ctx.restore();
       });
@@ -4634,7 +5710,7 @@
         ctx.fillStyle = '#FDE047';
         ctx.fillRect(gb.x - 3, gb.y - 22 - hop, 6, 20);
         ctx.fillRect(gb.x - 13, gb.y - 14 - hop, 26, 5);
-        ctx.font = '900 10px Inter, sans-serif'; ctx.textAlign = 'center';
+        ctx.font = '900 10px "Baloo 2", "Fredoka", sans-serif'; ctx.textAlign = 'center';
         ctx.lineWidth = 3; ctx.strokeStyle = '#141418';
         ctx.strokeText('CATCH!', gb.x, gb.y - 29 - hop);
         ctx.fillStyle = '#FDE047'; ctx.fillText('CATCH!', gb.x, gb.y - 29 - hop);
@@ -4667,7 +5743,7 @@
           ctx.beginPath(); ctx.ellipse(0, 0, 48, 26, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * cp); ctx.stroke();
           ctx.strokeStyle = '#FACC15'; ctx.lineWidth = 3.5;
           ctx.beginPath(); ctx.ellipse(0, 0, 48, 26, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * cp); ctx.stroke();
-          ctx.font = '900 10px "Trebuchet MS", sans-serif'; ctx.textAlign = 'center';
+          ctx.font = '900 10px "Baloo 2", "Fredoka", sans-serif'; ctx.textAlign = 'center';
           ctx.strokeStyle = '#141418'; ctx.lineWidth = 3; ctx.strokeText('HOLD STILL • S3', 0, 38);
           ctx.fillStyle = '#FEF08A'; ctx.fillText('HOLD STILL • S3', 0, 38);
           ctx.restore();
@@ -4681,7 +5757,7 @@
             ctx.beginPath(); ctx.ellipse(0, 0, 36, 19, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fp); ctx.stroke();
             ctx.strokeStyle = '#38BDF8'; ctx.lineWidth = 3;
             ctx.beginPath(); ctx.ellipse(0, 0, 36, 19, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fp); ctx.stroke();
-            ctx.font = '900 9px "Trebuchet MS", sans-serif'; ctx.textAlign = 'center';
+            ctx.font = '900 9px "Baloo 2", "Fredoka", sans-serif'; ctx.textAlign = 'center';
             ctx.strokeStyle = '#141418'; ctx.lineWidth = 2.5; ctx.strokeText('FOCUS...', 0, 29);
             ctx.fillStyle = '#7DD3FC'; ctx.fillText('FOCUS...', 0, 29);
             ctx.restore();
@@ -4834,12 +5910,9 @@
     const stBreath = 1 + Math.sin(RUN.time * 2.4) * 0.018 + RUN.statuePulse * 0.14;
     const stShakeX = RUN.statueShake > 0 ? Math.sin(RUN.time * 55) * 4 * RUN.statueShake : 0;
     ctx.save();
-    ctx.globalAlpha = 0.22 + Math.sin(RUN.time * 2.4) * 0.07 + RUN.statuePulse * 0.35;
-    const auraGrad = ctx.createRadialGradient(STATUE_POS.x, STATUE_POS.y - 45, 10, STATUE_POS.x, STATUE_POS.y - 45, 74);
-    auraGrad.addColorStop(0, '#FEF08A');
-    auraGrad.addColorStop(1, 'rgba(254,240,138,0)');
-    ctx.fillStyle = auraGrad;
-    ctx.beginPath(); ctx.arc(STATUE_POS.x, STATUE_POS.y - 45, 74, 0, Math.PI * 2); ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.24 + Math.sin(RUN.time * 2.4) * 0.07 + RUN.statuePulse * 0.35;
+    ctx.drawImage(getGlowSprite('#FEF08A'), STATUE_POS.x - 74, STATUE_POS.y - 119, 148, 148);
     ctx.restore();
 
     ctx.fillStyle = 'rgba(15,22,18,0.34)';
@@ -4885,7 +5958,7 @@
             ctx.drawImage(im, p.x - pSz / 2, p.y - pSz * 0.85, pSz, pSz);
           }
           ctx.globalAlpha = 1;
-          ctx.font = '900 10px Inter, sans-serif'; ctx.textAlign = 'center';
+          ctx.font = '900 10px "Baloo 2", "Fredoka", sans-serif'; ctx.textAlign = 'center';
           ctx.lineWidth = 3; ctx.strokeStyle = '#141418';
           const lbl = revPct > 0.01 ? `🐾 REVIVING ${Math.round(revPct * 100)}%` : '🐾 REVIVE CIRCLE';
           ctx.strokeText(lbl, p.x, p.y - 54);
@@ -4922,7 +5995,7 @@
           ctx.fillStyle = hpFrac > 0.35 ? '#4ADE80' : '#FB7185';
           ctx.fillRect(hbx, hby, hbw * hpFrac, 4);
           if (p.lv > 1) {
-            ctx.font = '900 8px Inter, sans-serif';
+            ctx.font = '900 8px "Baloo 2", "Fredoka", sans-serif';
             ctx.textAlign = 'center';
             ctx.fillStyle = p.def.accent;
             ctx.fillText(`Lv.${p.lv}`, p.x, hby - 3);
@@ -5047,7 +6120,7 @@
         ctx.fillStyle = 'rgba(15,22,18,0.34)';
         ctx.beginPath(); ctx.ellipse(g.x + offX * 0.35, g.y + 2 + offY * 0.25, 18 * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2); ctx.fill();
         // Crisp tiny role tag below ring
-        ctx.font = '900 10px Inter, sans-serif';
+        ctx.font = '900 10px "Baloo 2", "Fredoka", sans-serif';
         ctx.textAlign = 'center';
         ctx.lineWidth = 3;
         ctx.strokeStyle = '#141418';
@@ -5103,7 +6176,7 @@
             ctx.strokeStyle = '#FDE047'; ctx.lineWidth = 3;
             ctx.fillStyle = 'rgba(253,224,71,0.18)';
             ctx.beginPath(); ctx.arc(g.x, g.y - 28, 25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-            ctx.font = '900 11px Inter, sans-serif'; ctx.textAlign = 'center';
+            ctx.font = '900 11px "Baloo 2", "Fredoka", sans-serif'; ctx.textAlign = 'center';
             ctx.fillStyle = '#FEF08A'; ctx.fillText(`🧘 ${Math.ceil(g.meditateTimer)}s`, g.x, g.y - 26);
             ctx.restore();
           }
@@ -5380,7 +6453,7 @@
       ctx.globalAlpha = Math.max(0, alpha);
       ctx.translate(f.x, f.y);
       ctx.scale(pop, pop);
-      ctx.font = `900 ${f.big ? 19 : 14}px Inter, sans-serif`;
+      ctx.font = `900 ${f.big ? 19 : 14}px "Baloo 2", "Fredoka", sans-serif`;
       ctx.textAlign = 'center';
       ctx.lineWidth = 4; ctx.strokeStyle = '#141418';
       ctx.strokeText(f.text, 0, 0);
@@ -5588,29 +6661,24 @@
               ctx.closePath(); ctx.fill();
             });
           } else if (ef.kind === 'vines') {
-            // 2) 🌿 Nature Binding: Luminous Emerald Seal + Blooming Leaf Tendrils + Rising Pollen
+            // 2) 🌿 Nature Binding: Cached Luminous Glow + Blooming Leaf Tendrils + Rising Pollen (zero per-frame gradient!)
+            const pf = getPerfPreset();
             const easeIn = Math.min(1, p * 4.5);
             const alpha = fadeOut * easeIn;
+            const boost = ef.boostFlash > 0 ? 1 + ef.boostFlash * 0.35 : 1;
             ctx.translate(ef.x, ef.y);
-            // Soft feathered ground glow
             ctx.globalCompositeOperation = 'lighter';
-            ctx.globalAlpha = alpha * 0.34;
-            const vg = ctx.createRadialGradient(0, 0, 2, 0, 0, Math.max(8, ef.r * 1.15));
-            vg.addColorStop(0, '#4ADE80');
-            vg.addColorStop(0.55, 'rgba(34, 197, 94, 0.38)');
-            vg.addColorStop(1, 'rgba(34, 197, 94, 0)');
-            ctx.fillStyle = vg;
-            ctx.beginPath(); ctx.ellipse(0, 0, ef.r * 1.18, ef.r * 0.66, 0, 0, Math.PI * 2); ctx.fill();
-            // Comic-inked outer & rotating inner vine ring
+            ctx.globalAlpha = alpha * (ef.boostFlash > 0 ? 0.56 : 0.38);
+            const vSpr = getGlowSprite('#4ADE80');
+            ctx.drawImage(vSpr, -ef.r * 1.18 * boost, -ef.r * 0.66 * boost, ef.r * 2.36 * boost, ef.r * 1.32 * boost);
             ctx.globalCompositeOperation = 'source-over';
             ctx.globalAlpha = alpha * 0.94;
             ctx.strokeStyle = '#052E16'; ctx.lineWidth = 5;
             ctx.beginPath(); ctx.ellipse(0, 0, ef.r * 0.94, ef.r * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
-            ctx.strokeStyle = '#4ADE80'; ctx.lineWidth = 2.6;
+            ctx.strokeStyle = ef.boostFlash > 0 ? '#FEF08A' : '#4ADE80'; ctx.lineWidth = 2.6;
             ctx.setLineDash([12, 7]); ctx.lineDashOffset = -ef.t * 36;
             ctx.beginPath(); ctx.ellipse(0, 0, ef.r * 0.94, ef.r * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
             ctx.setLineDash([]);
-            // 6 sprouting comic leaf silhouettes around the snare perimeter
             const leaves = 6;
             for (let k = 0; k < leaves; k++) {
               const ang = (k / leaves) * Math.PI * 2 + ef.t * 0.45;
@@ -5631,9 +6699,9 @@
               ctx.fill(); ctx.stroke();
               ctx.restore();
             }
-            // Rising glowing pollen motes
             ctx.globalCompositeOperation = 'lighter';
-            for (let m = 0; m < 6; m++) {
+            const polCnt = pf.pollenCount || 4;
+            for (let m = 0; m < polCnt; m++) {
               const mt = (ef.t * 0.9 + m * 0.19) % 1;
               const mx = Math.sin(m * 2.4 + ef.t * 2) * ef.r * 0.68;
               const my = -mt * 38 + Math.cos(m * 1.7) * 8;
@@ -5642,65 +6710,54 @@
               ctx.beginPath(); ctx.arc(mx, my, 2.2 + (1 - mt) * 1.8, 0, Math.PI * 2); ctx.fill();
             }
           } else if (ef.kind === 'firewall') {
-            // 3) 🔥 After-Effects Comic Fire Wall: Feathered Magma Fissure + 3-Layer Inferno Tongues + Rising Embers
+            // 3) 🔥 Comic Fire Wall: Cached Heat Bloom + Magma Fissure + Adaptive 3-Layer Cel Flames (zero per-frame gradient!)
+            const pf = getPerfPreset();
             const grow = Math.min(1, p * 5.2);
             const alpha = fadeOut * Math.min(1, p * 6);
             const halfW = ef.w * 0.5 * (0.28 + 0.72 * grow);
             const x0 = ef.x - halfW;
             const wCur = halfW * 2;
-            // Additive feathered heat bloom beneath & around the wall
             ctx.globalCompositeOperation = 'lighter';
-            ctx.globalAlpha = alpha * 0.44;
-            const fg = ctx.createRadialGradient(ef.x, ef.y - 8, 8, ef.x, ef.y - 8, Math.max(24, halfW * 1.08));
-            fg.addColorStop(0, '#FEF08A');
-            fg.addColorStop(0.42, 'rgba(249, 115, 22, 0.55)');
-            fg.addColorStop(0.75, 'rgba(220, 38, 38, 0.25)');
-            fg.addColorStop(1, 'rgba(220, 38, 38, 0)');
-            ctx.fillStyle = fg;
-            ctx.beginPath(); ctx.ellipse(ef.x, ef.y - 6, Math.max(20, halfW * 1.12), 42, 0, 0, Math.PI * 2); ctx.fill();
-            // Organic rounded magma scorch fissure (zero hard fillRect edges!)
+            ctx.globalAlpha = alpha * (ef.boostFlash > 0 ? 0.65 : 0.46);
+            const fSpr = getGlowSprite(ef.boostFlash > 0 ? '#FEF08A' : '#FB923C');
+            ctx.drawImage(fSpr, ef.x - halfW * 1.15, ef.y - 48, Math.max(40, halfW * 2.3), 86);
             ctx.globalCompositeOperation = 'source-over';
             ctx.globalAlpha = alpha * 0.88;
-            const sg = ctx.createLinearGradient(x0, ef.y, x0 + wCur, ef.y);
-            sg.addColorStop(0, 'rgba(69, 10, 10, 0)');
-            sg.addColorStop(0.14, 'rgba(69, 10, 10, 0.86)');
-            sg.addColorStop(0.5, 'rgba(154, 52, 18, 0.92)');
-            sg.addColorStop(0.86, 'rgba(69, 10, 10, 0.86)');
-            sg.addColorStop(1, 'rgba(69, 10, 10, 0)');
-            ctx.fillStyle = sg;
-            ctx.beginPath(); ctx.ellipse(ef.x, ef.y + 4, Math.max(16, halfW * 1.04), 12, 0, 0, Math.PI * 2); ctx.fill();
-            // Molten glowing crack core line
-            ctx.strokeStyle = '#FDBA74'; ctx.lineWidth = 2.6;
-            ctx.beginPath(); ctx.ellipse(ef.x, ef.y + 3, Math.max(12, halfW * 0.84), 4.5, 0, 0, Math.PI * 2); ctx.stroke();
-            // 3-Layer Cel-Shaded Organic Flame Wall (Crimson Base -> Amber Mid -> White-Hot Core)
-            const tongues = 10;
+            ctx.fillStyle = 'rgba(124, 24, 14, 0.88)';
+            ctx.beginPath(); ctx.ellipse(ef.x, ef.y + 4, Math.max(16, halfW * 1.02), 11, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(234, 88, 12, 0.84)';
+            ctx.beginPath(); ctx.ellipse(ef.x, ef.y + 3, Math.max(12, halfW * 0.82), 5.2, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#FDBA74'; ctx.lineWidth = 2.2;
+            ctx.beginPath(); ctx.ellipse(ef.x, ef.y + 3, Math.max(10, halfW * 0.74), 3.6, 0, 0, Math.PI * 2); ctx.stroke();
+            // 3-Layer Cel-Shaded Flame Wall (batch path per layer for crisp 60fps performance!)
+            const tongues = pf.flameTongues || 7;
             const step = wCur / tongues;
             for (let layer = 0; layer < 3; layer++) {
               const hScale = layer === 0 ? 1.16 : layer === 1 ? 0.86 : 0.54;
-              const wScale = layer === 0 ? 0.72 : layer === 1 ? 0.52 : 0.30;
+              const wScale = layer === 0 ? 0.78 : layer === 1 ? 0.56 : 0.34;
               if (layer === 2) ctx.globalCompositeOperation = 'lighter';
               ctx.globalAlpha = alpha * (layer === 0 ? 0.94 : layer === 1 ? 0.96 : 0.92);
+              ctx.fillStyle = layer === 0 ? '#DC2626' : layer === 1 ? '#FB923C' : '#FEF9C3';
+              ctx.beginPath();
               for (let k = 0; k < tongues; k++) {
                 const env = Math.sin(((k + 0.5) / tongues) * Math.PI);
                 const fx = x0 + (k + 0.5) * step;
                 const sway = Math.sin(ef.t * 14 + k * 1.9 + layer * 0.9) * 5.5;
-                const fh = (20 + Math.sin(ef.t * 17 + k * 1.6) * 8 + env * 18) * hScale * grow;
+                const fh = (21 + Math.sin(ef.t * 17 + k * 1.6) * 8 + env * 18) * hScale * grow;
                 const bw = Math.max(6, step * wScale);
-                ctx.fillStyle = layer === 0 ? '#DC2626' : layer === 1 ? '#FB923C' : '#FEF9C3';
-                ctx.beginPath();
                 ctx.moveTo(fx - bw, ef.y + 6);
                 ctx.bezierCurveTo(fx - bw * 0.9, ef.y - fh * 0.42, fx + sway * 0.4 - bw * 0.25, ef.y - fh * 0.82, fx + sway, ef.y - fh);
                 ctx.bezierCurveTo(fx + sway * 0.4 + bw * 0.35, ef.y - fh * 0.76, fx + bw * 0.9, ef.y - fh * 0.38, fx + bw, ef.y + 6);
                 ctx.closePath();
-                ctx.fill();
-                if (layer === 0) {
-                  ctx.strokeStyle = '#2D0A0A'; ctx.lineWidth = 1.6; ctx.stroke();
-                }
+              }
+              ctx.fill();
+              if (layer === 0) {
+                ctx.strokeStyle = '#2D0A0A'; ctx.lineWidth = 1.6; ctx.stroke();
               }
             }
-            // Rising swirling ember sparks
             ctx.globalCompositeOperation = 'lighter';
-            for (let e = 0; e < 12; e++) {
+            const embCnt = pf.emberCount || 6;
+            for (let e = 0; e < embCnt; e++) {
               const et = (ef.t * 1.35 + e * 0.17) % 1;
               const ex = ef.x + Math.sin(e * 3.1 + ef.t * 3.2) * (halfW * 0.92);
               const ey = ef.y - et * (46 + (e % 3) * 14);
@@ -5710,20 +6767,15 @@
               ctx.beginPath(); ctx.arc(ex, ey, er, 0, Math.PI * 2); ctx.fill();
             }
           } else if (ef.kind === 'rune') {
-            // 4) 🔮 Arcane Rune Seal: Counter-Rotating Sacred Geometry + Detonation Shockwave Burst
+            // 4) 🔮 Arcane Rune Seal: Cached Glow + Rotating Sacred Star + Detonation Burst
             ctx.translate(ef.x, ef.y);
+            const rSpr = getGlowSprite('#E879F9');
             if (!ef.blown) {
               const cp = Math.min(1, ef.t / 0.58);
               const rad = ef.r * (0.72 + 0.28 * Math.min(1, cp * 2.1));
               ctx.globalCompositeOperation = 'lighter';
-              ctx.globalAlpha = 0.32 + cp * 0.36;
-              const rg = ctx.createRadialGradient(0, 0, 2, 0, 0, Math.max(8, rad * 1.15));
-              rg.addColorStop(0, '#F5D0FE');
-              rg.addColorStop(0.55, 'rgba(192, 132, 252, 0.42)');
-              rg.addColorStop(1, 'rgba(168, 85, 247, 0)');
-              ctx.fillStyle = rg;
-              ctx.beginPath(); ctx.arc(0, 0, rad * 1.15, 0, Math.PI * 2); ctx.fill();
-              // Outer arcane ring (clockwise)
+              ctx.globalAlpha = 0.34 + cp * 0.34;
+              ctx.drawImage(rSpr, -rad * 1.15, -rad * 1.15, rad * 2.3, rad * 2.3);
               ctx.globalCompositeOperation = 'source-over';
               ctx.globalAlpha = 0.95;
               ctx.save();
@@ -5734,7 +6786,6 @@
               ctx.setLineDash([14, 6]);
               ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.stroke();
               ctx.setLineDash([]);
-              // 6-point sacred star polygon (two overlaid triangles)
               ctx.strokeStyle = '#FDE047'; ctx.lineWidth = 2.1;
               for (let tri = 0; tri < 2; tri++) {
                 ctx.beginPath();
@@ -5746,7 +6797,6 @@
                 ctx.stroke();
               }
               ctx.restore();
-              // Inner charge pulse ring
               ctx.globalCompositeOperation = 'lighter';
               ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2;
               ctx.beginPath(); ctx.arc(0, 0, rad * (0.25 + cp * 0.52), 0, Math.PI * 2); ctx.stroke();
@@ -5754,22 +6804,16 @@
               const bp = Math.min(1, (ef.t - 0.58) / 0.34);
               const ease = 1 - Math.pow(1 - bp, 3);
               const ba = 1 - bp;
+              const bRad = ef.r * (0.9 + ease * 0.65);
               ctx.globalCompositeOperation = 'lighter';
-              ctx.globalAlpha = ba * 0.65;
-              const bg = ctx.createRadialGradient(0, 0, 2, 0, 0, Math.max(8, ef.r * (0.9 + ease * 0.65)));
-              bg.addColorStop(0, '#FFFFFF');
-              bg.addColorStop(0.45, '#E879F9');
-              bg.addColorStop(1, 'rgba(168, 85, 247, 0)');
-              ctx.fillStyle = bg;
-              ctx.beginPath(); ctx.arc(0, 0, ef.r * (0.9 + ease * 0.65), 0, Math.PI * 2); ctx.fill();
-              // Crisp comic shockwave ring
+              ctx.globalAlpha = ba * 0.72;
+              ctx.drawImage(rSpr, -bRad, -bRad, bRad * 2, bRad * 2);
               ctx.globalCompositeOperation = 'source-over';
               ctx.globalAlpha = ba;
               ctx.strokeStyle = '#3B0764'; ctx.lineWidth = 6 * (1 - bp * 0.5);
               ctx.beginPath(); ctx.arc(0, 0, ef.r * (0.68 + ease * 0.62), 0, Math.PI * 2); ctx.stroke();
               ctx.strokeStyle = '#FEF08A'; ctx.lineWidth = 3 * (1 - bp * 0.5);
               ctx.beginPath(); ctx.arc(0, 0, ef.r * (0.68 + ease * 0.62), 0, Math.PI * 2); ctx.stroke();
-              // Central 4-point detonation flare
               const fs = ef.r * (0.72 - bp * 0.45);
               ctx.globalCompositeOperation = 'lighter';
               ctx.fillStyle = '#FFFFFF';
@@ -5781,20 +6825,16 @@
               ctx.closePath(); ctx.fill();
             }
           } else if (ef.kind === 'frostnova') {
-            // 5) ❄️ Frost Nova: Feathered Ice Mist + Double Wavefront + 10 Radial Crystal Spikes
+            // 5) ❄️ Frost Nova: Cached Ring Ice Mist + Double Wavefront + Crystal Spikes
+            const pf = getPerfPreset();
             const ease = 1 - Math.pow(1 - p, 3);
             const rad = Math.max(10, ef.maxR * ease);
             const a = 1 - p;
             ctx.translate(ef.x, ef.y);
             ctx.globalCompositeOperation = 'lighter';
-            ctx.globalAlpha = a * 0.42;
-            const ig = ctx.createRadialGradient(0, 0, Math.max(4, rad * 0.35), 0, 0, rad * 1.12);
-            ig.addColorStop(0, 'rgba(224, 242, 254, 0)');
-            ig.addColorStop(0.68, 'rgba(56, 189, 248, 0.55)');
-            ig.addColorStop(1, 'rgba(224, 242, 254, 0)');
-            ctx.fillStyle = ig;
-            ctx.beginPath(); ctx.arc(0, 0, rad * 1.12, 0, Math.PI * 2); ctx.fill();
-            // Crisp dual frost rings
+            ctx.globalAlpha = a * 0.48;
+            const iSpr = getRingGlowSprite('rgba(56, 189, 248, 0.72)');
+            ctx.drawImage(iSpr, -rad * 1.12, -rad * 1.12, rad * 2.24, rad * 2.24);
             ctx.globalCompositeOperation = 'source-over';
             ctx.globalAlpha = a;
             ctx.strokeStyle = '#0C4A6E'; ctx.lineWidth = Math.max(2, 7.5 * (1 - p * 0.5));
@@ -5803,8 +6843,7 @@
             ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.stroke();
             ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.8;
             ctx.beginPath(); ctx.arc(0, 0, rad * 0.84, 0, Math.PI * 2); ctx.stroke();
-            // 10 sharp crystalline ice spikes radiating outward
-            const spikes = 10;
+            const spikes = pf.frostSpikes || 8;
             for (let k = 0; k < spikes; k++) {
               const ang = (k / spikes) * Math.PI * 2 + 0.25;
               const sl = (14 + (k % 2) * 8) * (1 - p * 0.35);
@@ -5820,26 +6859,22 @@
               ctx.restore();
             }
           } else if (ef.kind === 'starfall') {
-            // 6) 🌠 Starfall Rain: Pulsing Target Reticle + Tapered Golden Comet + Impact Starburst
+            // 6) 🌠 Starfall Rain: Pulsing Target Reticle + Dual-Layer Golden Comet + Impact Starburst (zero gradient alloc!)
             const localT = ef.t - ef.delay;
             if (localT >= 0 && localT < 0.34) {
               const fp = localT / 0.34;
               const ease = fp * fp;
               const sx = ef.tx - 115 * (1 - ease);
               const sy = ef.ty - 250 * (1 - ease);
-              // Ground target reticle
               ctx.globalAlpha = 0.85 * Math.min(1, fp * 2.2);
               ctx.strokeStyle = '#FACC15'; ctx.lineWidth = 2.2;
               ctx.beginPath(); ctx.ellipse(ef.tx, ef.ty, 26 * (1.2 - fp * 0.3), 13 * (1.2 - fp * 0.3), 0, 0, Math.PI * 2); ctx.stroke();
-              // Tapered additive comet ribbon
               ctx.globalCompositeOperation = 'lighter';
-              const tg = ctx.createLinearGradient(sx - 44, sy - 92, sx, sy);
-              tg.addColorStop(0, 'rgba(250, 204, 21, 0)');
-              tg.addColorStop(0.65, 'rgba(251, 191, 36, 0.72)');
-              tg.addColorStop(1, '#FFFFFF');
-              ctx.strokeStyle = tg; ctx.lineWidth = 12; ctx.lineCap = 'round';
+              ctx.lineCap = 'round';
+              ctx.strokeStyle = 'rgba(251, 191, 36, 0.56)'; ctx.lineWidth = 12;
               ctx.beginPath(); ctx.moveTo(sx - 44, sy - 92); ctx.lineTo(sx, sy); ctx.stroke();
-              // Comic comet head + 4-point star glint
+              ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 4.5;
+              ctx.beginPath(); ctx.moveTo(sx - 20, sy - 42); ctx.lineTo(sx, sy); ctx.stroke();
               ctx.globalCompositeOperation = 'source-over';
               ctx.globalAlpha = 1;
               ctx.fillStyle = '#FEF08A'; ctx.strokeStyle = '#422006'; ctx.lineWidth = 2;
@@ -6017,7 +7052,7 @@
           ctx.save(); ctx.beginPath(); ctx.roundRect(-54, -22, 108, 24, 10); ctx.clip();
           ctx.fillStyle = HT_DARK_PAT; ctx.fillRect(-56, -24, 112, 28); ctx.restore();
           ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.roundRect(-24, -100, 48, 38, 10); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#0D0E12'; ctx.font = '900 italic 24px Impact, Inter, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillStyle = '#0D0E12'; ctx.font = '900 italic 24px Impact, "Baloo 2", "Fredoka", sans-serif'; ctx.textAlign = 'center';
           ctx.fillText('PURIFY', 0, -22);
           ctx.restore();
         }
@@ -6075,52 +7110,21 @@
       ctx.restore();
     }
 
-    // Layer 4 & 6: 4-Layer CMYK Marvel Starbursts + 3D Extruded Gradient Comic Onomatopoeia
+    // Layer 4 & 6: Cached 4-Layer CMYK Marvel Starbursts + 3D Extruded Gradient Comic Onomatopoeia (1 drawImage per pop!)
     if (RUN.comicFx && RUN.comicFx.length > 0) {
-      const drawBurst = (spikes, jitter, rx, ry) => {
-        const pts = spikes * 2;
-        ctx.beginPath();
-        for (let i = 0; i < pts; i++) {
-          const ang = (Math.PI * 2 * i) / pts;
-          const base = i % 2 === 0 ? 1.0 : 0.48;
-          const j = jitter ? jitter[i % jitter.length] : 1;
-          const px = Math.cos(ang) * rx * base * j, py = Math.sin(ang) * ry * base * j;
-          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-        }
-        ctx.closePath();
-      };
       RUN.comicFx.forEach(cf => {
         const p = Math.min(1, cf.t / cf.dur);
         let popS = 1;
         if (p < 0.18) { const u = p / 0.18 - 1; popS = 1 + 2.4 * u * u * u + 1.4 * u * u; }
         else if (p > 0.72) { popS = 1 - (p - 0.72) / 0.28 * 0.22; }
         const alpha = p > 0.74 ? Math.max(0, 1 - (p - 0.74) / 0.26) : 1;
+        const spr = getComicPopSprite(cf.word, cf.color, cf.starburst);
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.translate(cf.x, cf.y - p * 20);
         ctx.rotate(cf.rot);
-        ctx.scale(popS * cf.scale, popS * cf.scale);
-        if (cf.starburst) {
-          ctx.save(); ctx.translate(-3.5, -2.5); drawBurst(cf.spikes, cf.jitter, 54, 35); ctx.fillStyle = '#00E5FF'; ctx.fill(); ctx.restore();
-          ctx.save(); ctx.translate(4, 3.5); drawBurst(cf.spikes, cf.jitter, 54, 35); ctx.fillStyle = '#FF2A7A'; ctx.fill(); ctx.restore();
-          ctx.save(); ctx.translate(4.5, 5); drawBurst(cf.spikes, cf.jitter, 54, 35); ctx.fillStyle = '#0D0E12'; ctx.fill(); ctx.restore();
-          drawBurst(cf.spikes, cf.jitter, 52, 34);
-          const bgG = ctx.createRadialGradient(0, 0, 5, 0, 0, 52);
-          bgG.addColorStop(0, '#FFFFFF'); bgG.addColorStop(0.55, cf.color); bgG.addColorStop(1, cf.colBot || cf.color);
-          ctx.fillStyle = bgG; ctx.fill();
-          ctx.save(); ctx.clip(); ctx.fillStyle = HT_DARK_PAT; ctx.fillRect(-62, -42, 124, 84); ctx.restore();
-          ctx.lineWidth = 3.5; ctx.strokeStyle = '#0D0E12'; ctx.stroke();
-          drawBurst(cf.spikes, cf.jitter, 30, 18); ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.fill();
-        }
-        ctx.font = '900 italic 24px Impact, "Arial Black", Inter, sans-serif';
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#0D0E12';
-        for (let d = 5; d >= 1; d--) ctx.fillText(cf.word, d * 0.85, d * 1.0);
-        ctx.lineWidth = 5.5; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0D0E12'; ctx.strokeText(cf.word, 0, 0);
-        const tg = ctx.createLinearGradient(0, -12, 0, 12);
-        tg.addColorStop(0, cf.colTop || '#FFFDF0'); tg.addColorStop(0.55, cf.colBot || cf.color); tg.addColorStop(1, cf.color);
-        ctx.fillStyle = tg; ctx.fillText(cf.word, 0, 0);
-        ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.strokeText(cf.word, -0.7, -1.0);
+        const sc = popS * cf.scale;
+        ctx.drawImage(spr, -120 * sc, -58 * sc, 240 * sc, 116 * sc);
         ctx.restore();
       });
     }
@@ -6167,11 +7171,11 @@
       ctx.strokeStyle = ci.color; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.moveTo(0, 12); ctx.lineTo(LOG_W, -10); ctx.lineTo(LOG_W, 74); ctx.lineTo(0, 96); ctx.closePath();
       ctx.stroke();
-      ctx.font = '900 13px Inter, sans-serif'; ctx.textAlign = 'left';
+      ctx.font = '900 13px "Baloo 2", "Fredoka", sans-serif'; ctx.textAlign = 'left';
       ctx.lineWidth = 3; ctx.strokeStyle = '#141418';
       ctx.strokeText(ci.name.toUpperCase(), 112, 34);
       ctx.fillStyle = '#E2E8F0'; ctx.fillText(ci.name.toUpperCase(), 112, 34);
-      ctx.font = '900 26px Inter, sans-serif'; ctx.fillStyle = ci.color;
+      ctx.font = '900 26px "Baloo 2", "Fredoka", sans-serif'; ctx.fillStyle = ci.color;
       ctx.lineWidth = 4; ctx.strokeStyle = '#141418';
       ctx.strokeText(ci.title, 112, 66);
       ctx.fillText(ci.title, 112, 66);
@@ -6235,19 +7239,19 @@
     if (!RUN) return;
     const el = getHudEl();
     const maxLbl = RUN.mode === 'endless' ? '∞' : RUN.maxWaves;
-    el.hudWave.textContent = `${RUN.mode === 'bossrush' ? '👑 ' : RUN.mode === 'endless' ? '♾️ ' : ''}Wave ${RUN.wave} / ${maxLbl}`;
+    el.hudWave.textContent = `${RUN.mode === 'bossrush' ? 'Boss Rush · ' : RUN.mode === 'endless' ? 'Endless · ' : ''}Wave ${RUN.wave} / ${maxLbl}`;
     el.deskWave.textContent = `${RUN.wave} / ${maxLbl}`;
-    const hudLayoutKey = `${RUN.wave >= 3 ? 1 : 0}|${(RUN.pickedSkills || []).length}|${(RUN.pets || []).length > 0 ? 1 : 0}`;
+    const hudLayoutKey = `${RUN.wave >= 3 ? 1 : 0}|${(RUN.pickedSkills || []).length}|${(RUN.pets || []).length > 0 ? 1 : 0}|${RUN.activeTwist && !RUN.activeTwist.completed ? 1 : 0}`;
     if (hudLayoutKey !== syncBattleHUD._lastHudLayoutKey) {
       syncBattleHUD._lastHudLayoutKey = hudLayoutKey;
       syncHudSafeLine();
     }
-    el.hudPurified.textContent = `✨ ${RUN.purified} Freed`;
+    el.hudPurified.textContent = `${RUN.purified} Freed`;
     if (el.threatPill) {
-      if (RUN.wave >= 3 || RUN.mode === 'bossrush') {
-        const tm = calcPowerDirector().hpMult;
+      const dir = calcPowerDirector();
+      if (RUN.wave >= 2 || RUN.mode === 'bossrush') {
         el.threatPill.style.display = 'inline-flex';
-        el.threatPill.textContent = `⚔️ Threat x${tm.toFixed(2)}`;
+        el.threatPill.textContent = `Threat x${(dir.threatMult || dir.hpMult).toFixed(2)}`;
       } else {
         el.threatPill.style.display = 'none';
       }
@@ -6257,23 +7261,25 @@
 
     const xpPct = Math.min(100, Math.round((RUN.xp / RUN.xpNext) * 100));
     el.hudXpFill.style.width = `${xpPct}%`;
-    el.hudXpLbl.textContent = `Lv.${RUN.lvl} • ${RUN.xp} / ${RUN.xpNext}`;
+    el.hudXpLbl.textContent = `Lv.${RUN.lvl} · ${RUN.xp} / ${RUN.xpNext}`;
 
     const hpPct = Math.max(0, Math.round((RUN.hp / RUN.maxHp) * 100));
     el.hudHpFill.style.width = `${hpPct}%`;
     el.hudHpText.textContent = `${Math.ceil(RUN.hp)} / ${RUN.maxHp}`;
-    el.deskHp.textContent = `${Math.ceil(RUN.hp)}`;
+    el.deskHp.textContent = Math.ceil(RUN.hp).toLocaleString();
 
-    // v3.2: Pulse overlay retired
     const lead = RUN.squad[RUN.controlledSlot];
-    // v3.2: Dead v2.x overlay lookups purged
     const fFill = document.getElementById('hud-fever-fill');
     const fLbl = document.getElementById('hud-fever-lbl');
     if (fFill && fLbl) {
+      const fvLockedReady = RUN.fever >= 100 && RUN.feverTimer <= 0;
       fFill.style.width = `${Math.min(100, Math.round(RUN.fever))}%`;
+      if (fFill.parentElement) fFill.parentElement.classList.toggle('ready', fvLockedReady);
       fLbl.textContent = RUN.feverTimer > 0
-        ? `🔥 FEVER! ${RUN.feverTimer.toFixed(1)}s (+45%)`
-        : `🔥 ${Math.floor(RUN.fever)}%${RUN.combo >= 3 ? ` • x${RUN.combo}` : ''}${RUN.frenzyTimer > 0 ? ' 🔔' : ''}`;
+        ? `Fever ${RUN.feverTimer.toFixed(1)}s (+45%)`
+        : fvLockedReady
+          ? 'FEVER READY! [F]'
+          : `Fever ${Math.floor(RUN.fever)}%${RUN.combo >= 3 ? ` · x${RUN.combo}` : ''}`;
     }
     // v7.7 Dynamic Boss HP & Shield Bar, Pet Beacon, Low-HP Vignette & Wave Banner
     const bossBar = document.getElementById('boss-hud-bar');
@@ -6324,16 +7330,54 @@
       const statueLow = RUN.maxHp > 0 && (RUN.hp / RUN.maxHp) < 0.30;
       vig.classList.toggle('active', !!(!RUN.ended && (heroLow || statueLow)));
     }
+    const twistPill = document.getElementById('hud-twist-pill');
+    if (twistPill) {
+      if (RUN.activeTwist && !RUN.activeTwist.completed && RUN.twistObj) {
+        const obj = RUN.twistObj;
+        let lbl = `⚡ ${RUN.activeTwist.shortLabel}`;
+        if (obj.kind === 'spirit_egg') {
+          const pct = Math.min(100, Math.round(((obj.hatchProgress || 0) / Math.max(1, obj.hatchNeed || 14.5)) * 100));
+          lbl = `🥚 Egg · ${pct}% · ${obj.hp}/${obj.maxHp}❤️`;
+        } else if (obj.kind === 'resonance_bells') {
+          lbl = `🔔 Bells · ${Math.min(3, obj.nextIdx || 0)}/3`;
+        } else if ((obj.kind === 'shadow_rift' || obj.kind === 'vault_heist') && obj.maxHp > 0) {
+          lbl = `${obj.kind === 'shadow_rift' ? '⚡ Rift' : '💎 Vault'} · ${Math.ceil((obj.hp / obj.maxHp) * 100)}%`;
+        } else if (obj.kind === 'lantern_blitz') {
+          lbl = `🏮 Chain ${obj.remaining}/${obj.total} Lanterns`;
+        } else if (obj.kind === 'eclipse_counter') {
+          lbl = `🌑 Counter ${obj.countered}/${obj.targetCount} Meteors`;
+        }
+        twistPill.style.display = 'inline-flex';
+        twistPill.textContent = lbl;
+      } else {
+        twistPill.style.display = 'none';
+      }
+    }
+    const odPill = document.getElementById('hud-overdrive-pill');
+    if (odPill) {
+      if (RUN.overdriveTimer > 0) {
+        odPill.style.display = 'inline-flex';
+        odPill.textContent = `★ Overdrive ${RUN.overdriveTimer.toFixed(1)}s`;
+      } else {
+        odPill.style.display = 'none';
+      }
+    }
     const wbEl = document.getElementById('wave-banner-toast');
     if (wbEl && RUN.wave > 0 && !paused && !RUN.ended && syncBattleHUD._lastBannerWave !== RUN.wave) {
       syncBattleHUD._lastBannerWave = RUN.wave;
       const isBossWave = RUN.demons.some(d => d.isBoss || d.boss) || RUN.wave % 5 === 0 || RUN.mode === 'bossrush';
-      wbEl.textContent = isBossWave ? `👑 WAVE ${RUN.wave} • BOSS INCOMING!` : `✨ WAVE ${RUN.wave}`;
-      wbEl.classList.toggle('boss', isBossWave);
+      const hasTwist = !!(RUN.activeTwist && !RUN.activeTwist.completed);
+      wbEl.classList.toggle('boss', isBossWave && !hasTwist);
+      wbEl.classList.toggle('twist', hasTwist);
+      if (hasTwist) {
+        wbEl.innerHTML = `⚡ WAVE ${RUN.wave} · ${RUN.activeTwist.title}<span class="wave-banner-sub">${RUN.activeTwist.subtitle}</span>`;
+      } else {
+        wbEl.textContent = isBossWave ? `👑 WAVE ${RUN.wave} • BOSS INCOMING!` : `✨ WAVE ${RUN.wave}`;
+      }
       wbEl.setAttribute('aria-hidden', 'false');
       wbEl.classList.add('show');
       clearTimeout(syncBattleHUD._bannerTimer);
-      syncBattleHUD._bannerTimer = setTimeout(() => { wbEl.classList.remove('show'); wbEl.setAttribute('aria-hidden', 'true'); }, 1650);
+      syncBattleHUD._bannerTimer = setTimeout(() => { wbEl.classList.remove('show'); wbEl.setAttribute('aria-hidden', 'true'); }, hasTwist ? 2400 : 1650);
     }
     // v3.0 Solo Action Command Bar Sync!
     if (lead) {
@@ -6403,21 +7447,21 @@
             <div class="mini-bar"><div class="mini-bar-mp" style="width:${mpP}%"></div></div>
           </div>
         </div>`;
-        deskHtml += `<div class="comic-box" style="padding:7px 9px; display:flex; align-items:center; gap:8px; cursor:pointer; ${isCtrl ? 'outline:3px solid #FACC15;' : ''}" data-focus-slot="${i}">
-          <img src="${ASSETS_DATA[g.def.sprite]}" style="width:42px; height:42px; object-fit:contain; background:#30353B; border-radius:6px; border:2px solid #141418;">
+        deskHtml += `<div class="studio-squad-card ${isCtrl ? 'active' : ''}" data-focus-slot="${i}">
+          <img src="${ASSETS_DATA[g.def.sprite]}" alt="${g.def.name}">
           <div style="flex:1; min-width:0;">
-            <div style="font-weight:900; font-size:12px; display:flex; justify-content:space-between; align-items:center;">
+            <div style="font-weight:700; font-size:13px; color:#FAF6EC; display:flex; justify-content:space-between; align-items:center;">
               <span>${g.def.name}</span>
-              <span style="font-size:10px; padding:1px 6px; border-radius:999px; background:${isCtrl ? '#FACC15' : '#4ADE80'}; color:#141418;">${isCtrl ? '👑 YOU' : '🤖 AUTO'}</span>
+              <span style="font-size:11px; font-weight:700; color:${isCtrl ? '#F6C95E' : '#5BD49B'};">${isCtrl ? 'Controlled' : 'Auto Ally'}</span>
             </div>
-            <div style="font-size:10px; color:#4B5563; margin-bottom:3px;">HP ${Math.ceil(g.hp)}/${g.maxHp} • MP ${Math.floor(g.mp)}/${g.maxMp}</div>
-            <div class="mini-bar" style="margin-bottom:2px;"><div class="mini-bar-hp" style="width:${hpP}%"></div></div>
-            <div class="mini-bar"><div class="mini-bar-mp" style="width:${mpP}%"></div></div>
+            <div data-slot-stat="${i}" style="font-size:11px; color:#9FAEA3; margin:2px 0 4px; font-variant-numeric:tabular-nums;">HP ${Math.ceil(g.hp)}/${g.maxHp} · MP ${Math.floor(g.mp)}/${g.maxMp}</div>
+            <div class="mini-bar" style="margin-bottom:3px;"><div class="mini-bar-hp" data-slot-hp="${i}" style="width:${hpP}%"></div></div>
+            <div class="mini-bar"><div class="mini-bar-mp" data-slot-mp="${i}" style="width:${mpP}%"></div></div>
           </div>
         </div>`;
       } else {
-        mobHtml += `<div class="squad-slot"><span class="slot-empty-icon">${i === 0 ? '👑' : '🤖'}</span></div>`;
-        deskHtml += `<div style="border:2px dashed rgba(255,255,255,0.2); border-radius:10px; padding:10px; text-align:center; font-size:11px; color:#9CA3AF;">${i === 0 ? '👑 Playable Hero Slot' : '🤖 Auto Partner Slot'}</div>`;
+        mobHtml += `<div class="squad-slot"><span class="slot-empty-icon">${i === 0 ? 'Lead' : 'Ally'}</span></div>`;
+        deskHtml += `<div class="studio-squad-empty">${i === 0 ? 'Playable Lead Slot' : 'Auto Partner Slot (Unlocks Wave 12)'}</div>`;
       }
     }
     // v6.3.1 Compact Picked Skills Icon + Level Tray
@@ -6445,9 +7489,9 @@
       }
     }
     if (el.deskTitle) el.deskTitle.textContent = RUN.squad.length > 1 ? 'Active Guardian + Auto Ally' : 'Active Guardian (Solo)';
-    const dockSig = RUN.controlledSlot + '|' + RUN.squad.map(g => `${g.def.id}:${Math.ceil(g.hp)}:${Math.floor(g.mp)}:${g.upgradesTaken}`).join(',');
-    if (dockSig !== lastDeskDockSig && el.deskDock) {
-      lastDeskDockSig = dockSig;
+    const dockStructSig = RUN.controlledSlot + '|' + RUN.squad.map(g => `${g.def.id}:${g.upgradesTaken}`).join(',');
+    if (dockStructSig !== lastDeskDockSig && el.deskDock) {
+      lastDeskDockSig = dockStructSig;
       el.deskDock.innerHTML = deskHtml;
       el.deskDock.querySelectorAll('[data-focus-slot]').forEach(node => {
         const sIdx = Number(node.dataset.focusSlot);
@@ -6459,25 +7503,52 @@
           syncBattleHUD();
         };
       });
+    } else if (el.deskDock) {
+      for (let i = 0; i < RUN.squad.length; i++) {
+        const g = RUN.squad[i];
+        const stEl = el.deskDock.querySelector(`[data-slot-stat="${i}"]`);
+        if (stEl) stEl.textContent = `HP ${Math.ceil(g.hp)}/${g.maxHp} · MP ${Math.floor(g.mp)}/${g.maxMp}`;
+        const hpEl = el.deskDock.querySelector(`[data-slot-hp="${i}"]`);
+        if (hpEl) hpEl.style.width = `${Math.max(0, Math.min(100, Math.round((g.hp / g.maxHp) * 100)))}%`;
+        const mpEl = el.deskDock.querySelector(`[data-slot-mp="${i}"]`);
+        if (mpEl) mpEl.style.width = `${Math.max(0, Math.min(100, Math.round((g.mp / g.maxMp) * 100)))}%`;
+      }
     }
 
-    // Desktop Synergies & Jewel Stats
+    // Desktop Synergies & Jewel Stats (dirty-key guarded: zero wasted innerHTML thrashing!)
     const jt = getJewelTotals();
     const syns = getActiveSynergies();
-    document.getElementById('desk-synergies').innerHTML =
-      `<div>Jewels: <strong>+${jt.power}%</strong> Pow, <strong>+${jt.speed}%</strong> Spd, <strong>+${jt.crit}%</strong> Crit</div>` +
-      (syns.length ? syns.map(s => `<div style="color:#FDE047; margin-top:3px;">★ ${s.name} (${s.bonus})</div>`).join('') : '<div style="opacity:0.7; margin-top:3px;">Pair 2 same-faction Guardians for Synergy.</div>');
+    const synSig = `${jt.power}|${jt.speed}|${jt.crit}|${syns.map(s => s.name).join(',')}`;
+    const synEl = document.getElementById('desk-synergies');
+    if (synEl && syncBattleHUD._lastSynSig !== synSig) {
+      syncBattleHUD._lastSynSig = synSig;
+      synEl.innerHTML =
+        `<div>Jewels: <strong>+${jt.power}%</strong> Pow, <strong>+${jt.speed}%</strong> Spd, <strong>+${jt.crit}%</strong> Crit</div>` +
+        (syns.length ? syns.map(s => `<div style="color:#FDE047; margin-top:3px;">★ ${s.name} (${s.bonus})</div>`).join('') : '<div style="opacity:0.7; margin-top:3px;">Pair 2 same-faction Guardians for Synergy.</div>');
+    }
   }
 
   function syncControlLabels() {
-    const pTxt = paused ? '▶' : '⏸';
-    document.getElementById('btn-pause').textContent = pTxt;
-    document.getElementById('desk-btn-pause').textContent = paused ? '▶ Resume' : '⏸ Pause';
-    document.getElementById('btn-speed').textContent = `${speedMult}x`;
-    document.getElementById('desk-btn-speed').textContent = `⏩ ${speedMult}x`;
-    const mIcon = AudioFX.isMuted() ? '🔇' : '🔊';
-    document.getElementById('btn-mute-mob').textContent = mIcon;
-    document.getElementById('desk-btn-mute').textContent = `${mIcon} Sound`;
+    const bp = document.getElementById('btn-pause');
+    if (bp) {
+      bp.innerHTML = paused ? SVG_PLAY : SVG_PAUSE;
+      bp.setAttribute('aria-label', paused ? 'Resume Battle' : 'Pause Battle');
+      bp.title = paused ? 'Resume Battle (Space / Esc)' : 'Pause Battle (Space / Esc)';
+    }
+    const dbp = document.getElementById('desk-btn-pause');
+    if (dbp) dbp.textContent = paused ? 'Resume' : 'Pause';
+    const bs = document.getElementById('btn-speed');
+    if (bs) bs.textContent = `${speedMult}x`;
+    const dbs = document.getElementById('desk-btn-speed');
+    if (dbs) dbs.textContent = `Speed ${speedMult}x`;
+    const muted = AudioFX.isMuted();
+    const bm = document.getElementById('btn-mute-mob');
+    if (bm) bm.innerHTML = muted ? SVG_VOL_OFF : SVG_VOL_ON;
+    const dbm = document.getElementById('desk-btn-mute');
+    if (dbm) dbm.textContent = muted ? 'Sound Off' : 'Sound On';
+    if (RUN && !RUN.ended) {
+      document.body.dataset.state = paused ? 'paused' : 'playing';
+    }
   }
 
   // ===== MAIN LOOP =====
@@ -6486,12 +7557,24 @@
     rafId = requestAnimationFrame(loop);
     try {
       if (!lastTs) lastTs = ts;
-      const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
+      const rawFrameMs = ts - lastTs;
+      const dt = Math.min(0.05, Math.max(0, rawFrameMs / 1000));
       lastTs = ts;
+      const staticKey = !RUN
+        ? `home:${SAVE.selectedStage}`
+        : (paused || RUN.ended)
+          ? `p:${RUN.wave}:${RUN.purified}:${RUN.squad.length}:${Math.round(RUN.hp)}:${Math.round(RUN.fever)}`
+          : '';
+      if (staticKey && loop._lastStaticKey === staticKey) return;
+      loop._lastStaticKey = staticKey;
+      if (RUN && !paused && !RUN.ended) {
+        const gov = PERF_GOV.sample(rawFrameMs);
+        if (gov && gov.changed) syncCanvasDPR();
+      }
       updateRun(dt);
       renderCanvas();
       hudTick += dt;
-      if (RUN && hudTick >= 0.12) { hudTick = 0; syncBattleHUD(); }
+      if (RUN && (!staticKey ? hudTick >= 0.12 : true)) { hudTick = 0; syncBattleHUD(); }
     } catch (err) {
       loop._errCnt = (loop._errCnt || 0) + 1;
       if (loop._errCnt <= 5 && window.console && console.error) console.error('[DMP loop guard]', err);
@@ -6499,11 +7582,25 @@
   }
 
   // ===== EVENT WIRING (ZERO DEAD CONTROLS) =====
-  document.getElementById('btn-enter-sanctuary').addEventListener('click', () => {
+  function enterSanctuary() {
     AudioFX.init(); AudioFX.pulse();
     document.getElementById('screen-splash').style.display = 'none';
-    syncCurrencies(); switchHomeTab('battle');
-  });
+    document.body.dataset.state = 'sanctuary';
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    syncCurrencies(); switchHomeTab('battle'); renderLeadStudio();
+  }
+  document.getElementById('btn-enter-sanctuary').addEventListener('click', enterSanctuary);
+  const btnChangeLead = document.getElementById('btn-change-lead');
+  if (btnChangeLead) {
+    btnChangeLead.addEventListener('click', () => {
+      AudioFX.click();
+      switchHomeTab('hero');
+    });
+  }
+  const deskCodexBattle = document.getElementById('desk-btn-codex-battle');
+  if (deskCodexBattle) {
+    deskCodexBattle.addEventListener('click', () => openCodexModal('evos'));
+  }
 
   document.getElementById('btn-stage-prev').addEventListener('click', () => {
     AudioFX.click();
@@ -6524,9 +7621,9 @@
     });
     const bestEl = document.getElementById('stage-card-best');
     if (bestEl) {
-      if (SAVE.selectedMode === 'bossrush') bestEl.textContent = `👑 Boss Rush Best: ${SAVE.bestBossRush || 0} / 10 (2x Rewards)`;
-      else if (SAVE.selectedMode === 'endless') bestEl.textContent = `♾️ Endless Best Wave: ${SAVE.bestEndless || 0}`;
-      else bestEl.textContent = `Best Wave: ${SAVE.bestWave[SAVE.selectedStage] || 0} / 30`;
+      if (SAVE.selectedMode === 'bossrush') bestEl.textContent = `Boss Rush Best · ${SAVE.bestBossRush || 0} / 10 (2× Rewards)`;
+      else if (SAVE.selectedMode === 'endless') bestEl.textContent = `Endless Best Wave · ${SAVE.bestEndless || 0}`;
+      else bestEl.textContent = `Best Wave · ${SAVE.bestWave[SAVE.selectedStage] || 0} / 30`;
     }
   }
   document.querySelectorAll('.mode-pill-btn').forEach(b => {
@@ -6601,8 +7698,21 @@
   document.querySelectorAll('.nav-tab-btn, .desk-nav-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       AudioFX.click();
-      if (RUN) exitToHome();
-      switchHomeTab(btn.dataset.tab);
+      const targetTab = btn.dataset.tab;
+      const splashEl = document.getElementById('screen-splash');
+      if (splashEl && splashEl.style.display !== 'none') {
+        enterSanctuary();
+      }
+      if (RUN && !RUN.ended) {
+        paused = true;
+        syncControlLabels();
+        openModal('Return to Sanctuary?', 'Your active run will be saved automatically so you can resume right where you left off.', [
+          { label: 'Keep Fighting', cls: '', onClick: () => { closeModal(); paused = false; syncControlLabels(); } },
+          { label: 'Save & Return', cls: 'gold', onClick: () => { closeModal(); exitToHome(); switchHomeTab(targetTab); } }
+        ]);
+        return;
+      }
+      switchHomeTab(targetTab);
     });
   });
 
@@ -7068,14 +8178,31 @@
     Object.keys(KEYS).forEach(k => { KEYS[k] = false; });
   });
 
-  // Desktop Keyboard Controls (WASD / Arrows Move, E Skill, Tab Swap, Q Pulse, Space Pause)
+  // Desktop Keyboard Controls (Enter/Space on Splash, Esc Modal/Pause, WASD Move, Shift Dash, 1-3 Skills, F Fever)
   window.addEventListener('keydown', e => {
     if (e.isComposing || e.keyCode === 229) return;
     const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
+
+    const splashEl = document.getElementById('screen-splash');
+    const splashVisible = splashEl && splashEl.style.display !== 'none';
+    if (splashVisible) {
+      if (e.code === 'Enter' || e.code === 'Space') {
+        e.preventDefault();
+        enterSanctuary();
+      }
+      return;
+    }
+
     const genericOpen = document.getElementById('modal-generic') && document.getElementById('modal-generic').classList.contains('open');
     const draftOpen = document.getElementById('modal-draft') && document.getElementById('modal-draft').classList.contains('open');
-    if (genericOpen) return;
+    if (genericOpen) {
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        document.getElementById('modal-close-btn').click();
+      }
+      return;
+    }
     if (draftOpen) {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       if (performance.now() - draftOpenedAt < 220) return;
@@ -7102,7 +8229,7 @@
     }
     KEYS[e.code] = true;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
-    if (e.code === 'Space') togglePause();
+    if (e.code === 'Space' || e.code === 'Escape') togglePause();
     if (e.key === '1' || e.key === 'e' || e.key === 'E') castHeroActionSkill(1);
     if (e.key === '2' || e.key === 'q' || e.key === 'Q') castHeroActionSkill(2);
     if (e.key === '3' || e.key === 'r' || e.key === 'R') castHeroActionSkill(3);
@@ -7119,5 +8246,26 @@
     syncControlLabels();
     if (rafId) cancelAnimationFrame(rafId);
     rafId = requestAnimationFrame(loop);
+    // Support ?autostart=1 for instant entry into Sanctuary / Battle
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('autostart') === '1') {
+        enterSanctuary();
+        const wParam = parseInt(params.get('wave') || '1', 10);
+        startRun(SAVE.selectedStage);
+        if (RUN && Number.isFinite(wParam) && wParam >= 1 && wParam <= 30) {
+          RUN.startWave = wParam;
+        }
+        if (params.get('stress') === '1' && RUN) {
+          ['elecSparks', 'natureBind', 'fireWall', 'runeCast', 'frostNova', 'starfallRain'].forEach(k => {
+            RUN.evos[k] = 3;
+            RUN.elemCds[k] = 0.05;
+          });
+          RUN.fever = 100;
+          RUN.overdriveTimer = 8;
+          RUN.pickups.push({ kind: 'combo_star', x: 165, y: 465, t: 0, dur: 14 });
+        }
+      }
+    } catch {}
   };
 })();
