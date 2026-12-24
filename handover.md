@@ -1,7 +1,7 @@
 # Handover: Demons Must Purify
 
-- Last Updated: 2026-12-24 10:17 MYT
-- Status: Active — Checked in to GitHub `main` (`https://github.com/avescheong/Hero_Kai_Demons_Must_Purify`)
+- Last Updated: 2026-12-24 10:37 MYT
+- Status: Active — GitHub Pages Setup Pushed (`https://avescheong.github.io/Hero_Kai_Demons_Must_Purify/`)
 - Workspace: `Hero_Kai_Demons_Must_Purify` (from Google Drive `010. Demons must purify`)
 
 ## 1. Build Objective & Scope
@@ -12,11 +12,14 @@ Build **Demons Must Purify**, a zero-violence, zero-blood, zero-pay-to-win mobil
 - **v8.0 (Cold-Check Council v2.0 11/11 Fixes + Balance + Hero Polish):** Fixed P0 Retreat → Resume reward dupe, P1 Codex `demon.archetype`, P1 Droplet `slowFactor`, P1 Daily Modifiers (`golden_surge`, `arcane_focus`, `spirit_harmony`), P1 Momo ranged `healWave`, P1 Story chest guard on Boss Rush, P1 modal/input keydown hijack, P2 resume/Twin Cast/defeat wave display, `calcPowerDirector()` HP cap 1.85×, mobile joystick coyote-time (45 px/s + 0.12s), Boss hazard cap <= 4, `ctx.imageSmoothingQuality = 'high'`, and additive cast rim halo.
 - **v8.1 (Dash Afterimage Ghost Trail & Squash-and-Stretch Juice):** FIFO-capped (<= 12) evenly spaced (0.028s, `afterimageCd`) 8-frame walk/cast cell ghost silhouettes with additive elemental halo ovals & directional speed-line streaks, Dash launch squash-and-stretch (1.24/0.80), takeoff ring, landing micro-pop (0.88/1.14), cast spring kicks, and `endRun()` cleanup.
 - **v8.1 Split-Asset Portable Web Release:** `index.html` (23,042 B, < 500 KB ceiling), `css/styles.css` (49,705 B), `js/game.js` (354,508 B), 56 extracted `assets/*.webp` (1,678,568 B, 0 remaining inline `data:image/` URIs), `netlify.toml`, `_redirects`, `.gitignore`, `scripts/verify_release.js`, and `ANTIGRAVITY_HANDOVER.md`.
-- **GitHub Check-In (`main`):** Extracted clean v8.1 release into `Hero_Kai_Demons_Must_Purify`, hardened `.gitignore` (`Thumbs.db`, `.env`, `.env.*`), converted continuity docs (`agent.md`, `MEMORY.md`, `handover.md`), initialized `main`, and prepared initial commit & push of all 67 tracked files to `https://github.com/avescheong/Hero_Kai_Demons_Must_Purify.git` with the Drive export `.zip` ignored.
+- **GitHub Check-In (`main`):** Extracted clean v8.1 release into `Hero_Kai_Demons_Must_Purify`, hardened `.gitignore` (`Thumbs.db`, `.env`, `.env.*`), converted continuity docs (`agent.md`, `MEMORY.md`, `handover.md`), and pushed initial commit `cea2962` (67 files) to `https://github.com/avescheong/Hero_Kai_Demons_Must_Purify.git` with the Drive export `.zip` ignored.
+- **GitHub Pages Setup:** Added `.nojekyll`, `README.md` with Play Now link, and WebP favicon + Open Graph metadata in `index.html` to publish directly from `main` (`/ (root)`) to `https://avescheong.github.io/Hero_Kai_Demons_Must_Purify/`.
 - **Verification Proof:** `node --check js/game.js` rc=0, `node scripts/verify_release.js` PASS (56 assets verified on disk), hygiene scan 0 findings, prior ZIP SHA-256 `a2c38c6f74c999d9f6130aa70afed0fef290833b8c7985a5d444cb2c705aa53b`.
 
 ## 3. Project File Inventory
-- `index.html` — Lean split-asset entry point (23,042 B)
+- `.nojekyll` — Disables Jekyll on GitHub Pages so static files/assets serve directly
+- `README.md` — Repo landing page with logo, Play Now GitHub Pages link, controls, and local run steps
+- `index.html` — Lean split-asset entry point (with WebP favicon & Open Graph tags)
 - `css/styles.css` — Extracted Sanctuary & Combat HUD stylesheet (49,705 B)
 - `js/game.js` — Game loop, v8.0 fixes, v7.8 AE spell VFX, v8.1 Dash afterimage ghost trail (354,508 B)
 - `assets/*.webp` — 56 optimized WebP sprite/map/UI assets
@@ -32,6 +35,6 @@ Build **Demons Must Purify**, a zero-violence, zero-blood, zero-pay-to-win mobil
 - No active blockers.
 
 ## 5. Recommended Next Steps (Always 3)
-1. **Deploy to Netlify from GitHub:** Connect `https://github.com/avescheong/Hero_Kai_Demons_Must_Purify` in Netlify (`netlify.toml` and `_redirects` are preconfigured) for live mobile testing.
-2. **Playtest v8.1 End-to-End:** Test Dash ghost trail pacing, squash-and-stretch feel, Retreat → Resume, Boss Rush / 10, Momo `healWave`, Droplet slow, Daily Modifiers, and AE Fire Wall on phone & desktop.
+1. **Enable GitHub Pages & Update About:** Turn on Pages (`main` / `/ (root)`) and set Description, Website (`https://avescheong.github.io/Hero_Kai_Demons_Must_Purify/`), and topics on GitHub.
+2. **Playtest Live Build End-to-End:** Open `https://avescheong.github.io/Hero_Kai_Demons_Must_Purify/` on phone & desktop to verify Dash ghost trail pacing, squash-and-stretch feel, Retreat → Resume, Boss Rush / 10, Momo `healWave`, Droplet slow, Daily Modifiers, and AE Fire Wall.
 3. **Optional Local Cleanup:** Archive or remove the ignored `010. Demons must purify-20261224T020126Z-1-001.zip` export once verified in Drive and GitHub.
