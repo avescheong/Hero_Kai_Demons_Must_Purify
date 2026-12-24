@@ -33,6 +33,9 @@
 | Skill 3 (50 MP) | `3` / `R` | Skill button 3 |
 | Golden Fever | `F` | Fever button |
 | Pause / Resume | `Space` | Pause button |
+| Draft Card | `1` / `2` / `3` | Tap card |
+| Draft Refresh | `R` | Refresh button |
+| Draft Take All | `A` | Take All button |
 
 ## Run Locally
 Serve over HTTP rather than opening `index.html` via `file://`:

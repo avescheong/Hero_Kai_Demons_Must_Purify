@@ -1582,6 +1582,8 @@
     }
   }
 
+  let draftOpenedAt = 0;
+
   function openDraft(mode) {
     if (!RUN || RUN.ended) return;
     closeModal();
@@ -1595,6 +1597,7 @@
   }
 
   function renderDraftModal() {
+    draftOpenedAt = performance.now();
     const isSummon = RUN.draftMode === 'wave0' || RUN.draftMode === 'partner' || RUN.draftMode === 'recruit' || RUN.draftMode === 'pet';
     document.getElementById('draft-header-title').textContent =
       RUN.draftMode === 'wave0' ? 'Choose Your Solo Hero!' :
@@ -1610,8 +1613,9 @@
         const p = opt.pet;
         const nextLv = opt.owned ? opt.owned.lv + 1 : 1;
         const pct = 10 + (nextLv - 1) * 5;
-        return `<div class="draft-card" data-pick="${idx}" style="border-color:${p.accent};">
+        return `<div class="draft-card" data-pick="${idx}" title="Press ${idx + 1} to select" style="border-color:${p.accent};">
           <div class="draft-card-art">
+            <span class="draft-key-badge" aria-hidden="true">${idx + 1}</span>
             <button class="draft-info-btn" data-info="${idx}" aria-label="Show Pet Details">i</button>
             <img src="${ASSETS_DATA[p.sprite]}" alt="${p.name}" style="object-fit:contain; padding:4px;">
             <span class="hc-lv" style="background:${p.accent}; color:#141418;">${opt.owned ? `⬆ Lv.${nextLv}` : 'NEW PET'}</span>
@@ -1626,8 +1630,9 @@
       } else if (opt.type === 'summon') {
         const h = opt.hero;
         const lv = SAVE.heroes[h.id].lv;
-        return `<div class="draft-card" data-pick="${idx}">
+        return `<div class="draft-card" data-pick="${idx}" title="Press ${idx + 1} to select">
           <div class="draft-card-art">
+            <span class="draft-key-badge" aria-hidden="true">${idx + 1}</span>
             <button class="draft-info-btn" data-info="${idx}" aria-label="Show Skill Details">i</button>
             <img src="${ASSETS_DATA[h.sprite]}" alt="${h.name}">
             <span class="hc-lv">Lv.${lv}</span>
@@ -1649,11 +1654,12 @@
         const sKey = u.id || `${g.def.id}:${u.name}`;
         const ownedSk = (RUN.pickedSkills || []).find(s => s.key === sKey);
         const lvPill = ownedSk ? `<span class="draft-lv-pill">Lv.${ownedSk.lv} → ${ownedSk.lv + 1}</span>` : '';
-        return `<div class="draft-card wave1 rarity-${r}" data-pick="${idx}">
+        return `<div class="draft-card wave1 rarity-${r}" data-pick="${idx}" title="Press ${idx + 1} to select">
           <div style="display:flex; align-items:center; justify-content:center; gap:4px; flex-wrap:wrap;">
             <span class="rarity-badge ${r}">${rLabel}</span>${lvPill}
           </div>
           <div class="draft-card-art">
+            <span class="draft-key-badge" aria-hidden="true">${idx + 1}</span>
             <button class="draft-info-btn" data-info="${idx}" aria-label="Show Skill Details">i</button>
             <img src="${ASSETS_DATA[g.def.sprite]}" alt="${g.def.name}">
           </div>
@@ -7070,18 +7076,38 @@
     const genericOpen = document.getElementById('modal-generic') && document.getElementById('modal-generic').classList.contains('open');
     const draftOpen = document.getElementById('modal-draft') && document.getElementById('modal-draft').classList.contains('open');
     if (genericOpen) return;
+    if (draftOpen) {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      if (performance.now() - draftOpenedAt < 220) return;
+      let pickIdx = -1;
+      if (e.key === '1' || e.code === 'Digit1' || e.code === 'Numpad1') pickIdx = 0;
+      else if (e.key === '2' || e.code === 'Digit2' || e.code === 'Numpad2') pickIdx = 1;
+      else if (e.key === '3' || e.code === 'Digit3' || e.code === 'Numpad3') pickIdx = 2;
+      if (pickIdx >= 0 && RUN && Array.isArray(RUN.draftOptions) && pickIdx < RUN.draftOptions.length) {
+        e.preventDefault();
+        applyDraftPick(pickIdx);
+        return;
+      }
+      if ((e.key === 'r' || e.key === 'R') && RUN && RUN.refreshLeft > 0) {
+        e.preventDefault();
+        document.getElementById('btn-draft-refresh').click();
+        return;
+      }
+      if ((e.key === 'a' || e.key === 'A') && RUN && RUN.allLeft > 0 && RUN.draftMode === 'upgrade') {
+        e.preventDefault();
+        document.getElementById('btn-draft-all').click();
+        return;
+      }
+      return;
+    }
     KEYS[e.code] = true;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
-    if (e.code === 'Space' && !draftOpen) togglePause();
+    if (e.code === 'Space') togglePause();
     if (e.key === '1' || e.key === 'e' || e.key === 'E') castHeroActionSkill(1);
     if (e.key === '2' || e.key === 'q' || e.key === 'Q') castHeroActionSkill(2);
-    if ((e.key === '3' || e.key === 'r' || e.key === 'R') && !document.getElementById('modal-draft').classList.contains('open')) castHeroActionSkill(3);
+    if (e.key === '3' || e.key === 'r' || e.key === 'R') castHeroActionSkill(3);
     if (e.key === 'f' || e.key === 'F') triggerGoldenFever();
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') triggerDash();
-    if (document.getElementById('modal-draft').classList.contains('open')) {
-      if ((e.key === 'r' || e.key === 'R') && RUN && RUN.refreshLeft > 0) document.getElementById('btn-draft-refresh').click();
-      if ((e.key === 'a' || e.key === 'A') && RUN && RUN.allLeft > 0 && RUN.draftMode === 'upgrade') document.getElementById('btn-draft-all').click();
-    }
   });
   window.addEventListener('keyup', e => { KEYS[e.code] = false; });
 
