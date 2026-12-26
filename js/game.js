@@ -580,6 +580,8 @@
       id: 1, name: 'Sunlit Meadow', shortName: 'Meadow',
       map: 'map_stage1_meadow', mapCoords: { x: 27, y: 79 },
       boss: 'grumble', scale: 1.0,
+      gameplayMode: 'action_swarm',
+      modeLabel: 'Mode · Action Swarm',
       swarmType: 'bramble',
       pool: ['boar', 'imp', 'bramble', 'golem'],
       midBoss: 'golem', finalBoss: 'grumble',
@@ -590,18 +592,22 @@
     {
       id: 2, name: 'Moonlight Grove', shortName: 'Grove',
       map: 'map_stage2_moonlight_grove', mapCoords: { x: 74, y: 76 },
-      boss: 'empress', scale: 1.32,
+      boss: 'empress', scale: 1.24,
+      gameplayMode: 'tower_defense',
+      modeLabel: 'Mode · Lantern Tower Defense',
       swarmType: 'moth',
       pool: ['bat', 'imp', 'moth', 'golem'],
       midBoss: 'grumble', finalBoss: 'empress',
       biomeTraitId: 'lunar_breeze',
-      biomeTrait: 'Lunar Breeze · +20% Vacuum Pull Radius',
+      biomeTrait: 'Winding Trail · 6 Lantern Pads · Hero Inspire +32%',
       nativeLabel: 'Swarm: Glow-Moth · Moody Bat · Sulk Imp',
     },
     {
       id: 3, name: 'Lotus Courtyard', shortName: 'Lotus',
       map: 'map_stage3_lotus_courtyard', mapCoords: { x: 59, y: 53 },
       boss: 'empress', scale: 1.66,
+      gameplayMode: 'action_swarm',
+      modeLabel: 'Mode · Sacred Chain Arena',
       swarmType: 'gremlin',
       pool: ['gremlin', 'bat', 'golem', 'boar'],
       midBoss: 'grumble', finalBoss: 'empress',
@@ -613,6 +619,8 @@
       id: 4, name: 'Amber Autumn Shrine', shortName: 'Shrine',
       map: 'map_stage4_amber_shrine', mapCoords: { x: 29, y: 34 },
       boss: 'grumble', scale: 2.04,
+      gameplayMode: 'action_swarm',
+      modeLabel: 'Mode · Harvest Swarm Siege',
       swarmType: 'sproutling',
       pool: ['cinder_boar', 'sproutling', 'gremlin', 'golem'],
       midBoss: 'golem', finalBoss: 'grumble',
@@ -624,6 +632,8 @@
       id: 5, name: 'Starlight Frost Peak', shortName: 'Frost Peak',
       map: 'map_stage5_frost_peak', mapCoords: { x: 58, y: 17 },
       boss: 'empress', scale: 2.45,
+      gameplayMode: 'action_swarm',
+      modeLabel: 'Mode · Aurora Starfall Peak',
       swarmType: 'frost_wisp',
       pool: ['frost_wisp', 'golem', 'cinder_boar', 'moth'],
       midBoss: 'grumble', finalBoss: 'empress',
@@ -1089,7 +1099,7 @@
     if (window.DMP_PACING && typeof window.DMP_PACING.isRealmUnlocked === 'function') {
       return window.DMP_PACING.isRealmUnlocked(stageId, SAVE.bestWave, SAVE.stars);
     }
-    return stageId <= 1 || (SAVE.bestWave[stageId - 1] || 0) >= 12 || (SAVE.stars && (SAVE.stars[stageId - 1] || 0) >= 1);
+    return stageId <= 2 || (SAVE.bestWave[stageId - 1] || 0) >= 12 || (SAVE.stars && (SAVE.stars[stageId - 1] || 0) >= 1);
   }
 
   function renderWorldMap() {
@@ -1157,6 +1167,11 @@
     }
     document.getElementById('stage-card-title').textContent = `Realm ${st.id}`;
     document.getElementById('stage-card-name').textContent = st.name;
+    const modeBadgeEl = document.getElementById('stage-mode-badge');
+    if (modeBadgeEl) {
+      modeBadgeEl.textContent = st.modeLabel || 'Mode · Action Swarm';
+      modeBadgeEl.classList.toggle('td-mode', st.gameplayMode === 'tower_defense');
+    }
     const traitEl = document.getElementById('stage-biome-trait');
     if (traitEl) traitEl.textContent = st.biomeTrait || '';
     const mobsEl = document.getElementById('stage-native-mobs');
@@ -1575,7 +1590,18 @@
       twistMeteorCd: 0,
       twistMeteorsLeft: 0,
       twistBlitzChain: 0,
+      // Realm 2 Moonlight Lantern Tower Defense state
+      tdMode: st.gameplayMode === 'tower_defense' && !!window.DMP_TD,
+      tdDew: window.DMP_TD ? window.DMP_TD.START_DEW : 135,
+      tdTowers: [],
+      tdSelectedPad: -1,
+      tdPath: window.DMP_TD ? window.DMP_TD.MOONLIGHT_PATH : [],
+      tdPads: window.DMP_TD ? window.DMP_TD.MOONLIGHT_PADS : [],
+      tdMortars: [],
+      tdBeams: [],
+      tdTipShown: false,
     };
+    closeTdBuildBar();
     paused = false;
     document.body.classList.add('in-battle');
     document.body.dataset.state = 'playing';
@@ -1597,6 +1623,141 @@
       openDraft('wave0');
     }
   }
+
+  // ===== REALM 2: MOONLIGHT LANTERN TOWER DEFENSE BUILDER UI =====
+  function closeTdBuildBar() {
+    if (RUN) RUN.tdSelectedPad = -1;
+    const bar = document.getElementById('td-build-bar');
+    if (bar) bar.style.display = 'none';
+  }
+
+  function renderTdBuildBar() {
+    const bar = document.getElementById('td-build-bar');
+    const titleEl = document.getElementById('td-bar-title');
+    const dewEl = document.getElementById('td-bar-dew');
+    const bodyEl = document.getElementById('td-bar-body');
+    if (!bar || !RUN || !RUN.tdMode || !window.DMP_TD || RUN.tdSelectedPad < 0) {
+      if (bar) bar.style.display = 'none';
+      return;
+    }
+    const td = window.DMP_TD;
+    const pad = RUN.tdPads.find(p => p.id === RUN.tdSelectedPad);
+    if (!pad) { closeTdBuildBar(); return; }
+    const existing = RUN.tdTowers.find(t => t.padId === pad.id);
+    if (dewEl) dewEl.textContent = `${RUN.tdDew} Dew`;
+
+    if (!existing) {
+      if (titleEl) titleEl.textContent = `Build Lantern · ${pad.label}`;
+      bodyEl.className = 'td-bar-body';
+      bodyEl.innerHTML = td.TOWER_ORDER.map(type => {
+        const def = td.TOWER_DEFS[type];
+        const afford = td.canAffordTower(RUN.tdDew, type);
+        return `<button type="button" class="td-tower-btn" data-td-build="${type}" ${afford ? '' : 'disabled'} title="${def.desc}">
+          <span class="td-tower-dot" style="background:${def.color};"></span>
+          <span class="td-tower-name">${def.shortName}</span>
+          <span class="td-tower-role">${def.role}</span>
+          <span class="td-tower-cost">${def.cost} Dew</span>
+        </button>`;
+      }).join('');
+      bodyEl.querySelectorAll('[data-td-build]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          buildTowerOnPad(pad.id, btn.dataset.tdBuild);
+        });
+      });
+    } else {
+      const stats = td.getTowerStats(existing.type, existing.level);
+      const def = td.TOWER_DEFS[existing.type];
+      if (titleEl) titleEl.textContent = `${stats.name} · Lv.${stats.level}${stats.level >= stats.maxLevel ? ' ★' : ''}`;
+      bodyEl.className = 'td-bar-body manage-mode';
+      const canUpg = td.canUpgradeTower(RUN.tdDew, existing);
+      const upgLabel = stats.upgradeCost != null
+        ? `Upgrade Lv.${stats.level + 1} · ${stats.upgradeCost} Dew`
+        : 'Max Tier Reached ★';
+      bodyEl.innerHTML = `
+        <div class="td-manage-info">${def.desc} (Pow ${stats.power} · Range ${stats.range}${existing.inspired ? ' · Hero Inspired +32%!' : ''})</div>
+        <button type="button" class="td-upg-btn" id="td-act-upg" ${canUpg ? '' : 'disabled'}>${upgLabel}</button>
+        <button type="button" class="td-sell-btn" id="td-act-sell">Sell +${stats.sellRefund} Dew</button>
+      `;
+      const upgBtn = document.getElementById('td-act-upg');
+      if (upgBtn) upgBtn.addEventListener('click', e => { e.stopPropagation(); upgradeTowerOnPad(pad.id); });
+      const sellBtn = document.getElementById('td-act-sell');
+      if (sellBtn) sellBtn.addEventListener('click', e => { e.stopPropagation(); sellTowerOnPad(pad.id); });
+    }
+    bar.style.display = 'flex';
+  }
+
+  function openTdBuildBar(padId) {
+    if (!RUN || !RUN.tdMode || RUN.ended) return;
+    RUN.tdSelectedPad = padId;
+    AudioFX.click();
+    renderTdBuildBar();
+  }
+
+  function buildTowerOnPad(padId, type) {
+    if (!RUN || !RUN.tdMode || !window.DMP_TD) return;
+    const td = window.DMP_TD;
+    const pad = RUN.tdPads.find(p => p.id === padId);
+    const def = td.TOWER_DEFS[type];
+    if (!pad || !def) return;
+    if (RUN.tdTowers.some(t => t.padId === padId)) return;
+    if (!td.canAffordTower(RUN.tdDew, type)) {
+      showToast(`Need ${def.cost} Moon-Dew to build ${def.name}!`);
+      return;
+    }
+    RUN.tdDew -= def.cost;
+    RUN.tdTowers.push({
+      padId: pad.id,
+      type,
+      level: 1,
+      x: pad.x,
+      y: pad.y,
+      cd: 0.12,
+      recoil: 0,
+      inspired: false,
+      totalPurify: 0,
+    });
+    AudioFX.levelUp();
+    Haptic(10);
+    RUN.rings.push({ x: pad.x, y: pad.y, r: 10, maxR: 72, color: def.color, t: 0, dur: 0.34 });
+    RUN.floats.push({ x: pad.x, y: pad.y - 34, vy: -38, text: `${def.shortName} Built!`, color: def.accent, t: 0, dur: 0.9, big: false });
+    closeTdBuildBar();
+    syncBattleHUD();
+  }
+
+  function upgradeTowerOnPad(padId) {
+    if (!RUN || !RUN.tdMode || !window.DMP_TD) return;
+    const td = window.DMP_TD;
+    const tower = RUN.tdTowers.find(t => t.padId === padId);
+    if (!tower) return;
+    const stats = td.getTowerStats(tower.type, tower.level);
+    if (stats.upgradeCost == null || RUN.tdDew < stats.upgradeCost) return;
+    RUN.tdDew -= stats.upgradeCost;
+    tower.level += 1;
+    AudioFX.levelUp();
+    Haptic(12);
+    RUN.rings.push({ x: tower.x, y: tower.y, r: 12, maxR: 86, color: '#FDE047', t: 0, dur: 0.38 });
+    RUN.floats.push({ x: tower.x, y: tower.y - 38, vy: -42, text: `LV.${tower.level} ★!`, color: '#FDE047', t: 0, dur: 0.95, big: true });
+    renderTdBuildBar();
+    syncBattleHUD();
+  }
+
+  function sellTowerOnPad(padId) {
+    if (!RUN || !RUN.tdMode || !window.DMP_TD) return;
+    const idx = RUN.tdTowers.findIndex(t => t.padId === padId);
+    if (idx < 0) return;
+    const tower = RUN.tdTowers[idx];
+    const stats = window.DMP_TD.getTowerStats(tower.type, tower.level);
+    RUN.tdTowers.splice(idx, 1);
+    RUN.tdDew += stats.sellRefund;
+    AudioFX.click();
+    RUN.floats.push({ x: tower.x, y: tower.y - 28, vy: -36, text: `+${stats.sellRefund} Dew`, color: '#7DD3FC', t: 0, dur: 0.85, big: false });
+    closeTdBuildBar();
+    syncBattleHUD();
+  }
+
+  const tdCloseBtn = document.getElementById('td-bar-close');
+  if (tdCloseBtn) tdCloseBtn.addEventListener('click', e => { e.stopPropagation(); closeTdBuildBar(); });
 
   // ===== v3.0 HERO 3-SKILL KITS (S1: 20 MP, S2: 35 MP, S3: 50 MP — ZERO REPEATING!) =====
   const HERO_SKILL_KITS = {
@@ -2352,7 +2513,9 @@
       startNextWave();
       showToast(sw > 1
         ? `🧪 Test Jump: Wave ${sw} (Lv.${RUN.lvl} ${RUN.squad[0].def.name})!`
-        : `⚔️ Solo Action: ${RUN.squad[0].def.name}! Use 1/2/3 Skills (MP) & Shift Dash!`);
+        : RUN.tdMode
+          ? `🏮 Lantern Tower Defense: Tap Stone Pads to build towers! Stand nearby for +32% Inspire!`
+          : `⚔️ Solo Action: ${RUN.squad[0].def.name}! Use 1/2/3 Skills (MP) & Shift Dash!`);
     }
     syncBattleHUD();
   }
@@ -2677,20 +2840,32 @@
   function spawnDemon(entry) {
     const d = DEMON_DEFS[entry.type] || DEMON_DEFS.imp;
     const maxHp = Math.max(14, Math.round(d.hp * (entry.hpMult || 1)));
+    const isTd = !!(RUN.tdMode && RUN.tdPath && RUN.tdPath.length > 1);
+    const tdStart = isTd ? RUN.tdPath[0] : null;
     const spawnX = Number.isFinite(entry.x)
       ? entry.x
-      : Number.isFinite(entry.clusterX)
-        ? Math.max(58, Math.min(LOG_W - 58, entry.clusterX + (Math.random() - 0.5) * 32))
-        : (70 + Math.random() * (LOG_W - 140));
+      : isTd
+        ? Math.max(54, Math.min(LOG_W - 54, tdStart.x + (Math.random() - 0.5) * 26))
+        : Number.isFinite(entry.clusterX)
+          ? Math.max(58, Math.min(LOG_W - 58, entry.clusterX + (Math.random() - 0.5) * 32))
+          : (70 + Math.random() * (LOG_W - 140));
     const spawnY = Number.isFinite(entry.y)
       ? entry.y
-      : (entry.isSwarm ? (-24 - Math.random() * 54) : (-36 - Math.random() * 40));
+      : isTd
+        ? (tdStart.y - 26 - Math.random() * 44)
+        : (entry.isSwarm ? (-24 - Math.random() * 54) : (-36 - Math.random() * 40));
+    if (isTd && !RUN.tdTipShown && RUN.wave === 1) {
+      RUN.tdTipShown = true;
+      showToast('🏮 Lantern Tower Defense! Tap glowing stone pads to build towers!');
+    }
     RUN.demons.push({
       def: d,
       archetype: entry.type,
       behavior: d.behavior || (entry.isSwarm ? 'swarm' : 'chaser'),
       x: spawnX,
       y: spawnY,
+      wpIdx: 1,
+      pathProgress: 0,
       hp: maxHp,
       maxHp,
       spd: d.spd * (entry.spdMult || 1) * (0.94 + Math.random() * 0.12),
@@ -2834,6 +3009,15 @@
         RUN.goldEarned += 4;
         if (RUN.rings.length < 24) RUN.rings.push({ x: demon.x, y: demon.y, r: 10, maxR: 110, color: '#FDE047', t: 0, dur: 0.34 });
         spawnSparkles(demon.x, demon.y - 14, 6, '#FDE047');
+      }
+      // Realm 2 Moonlight Tower Defense: award Moon-Dew currency on purify!
+      if (RUN.tdMode && window.DMP_TD) {
+        const dewGain = window.DMP_TD.computeDewReward(demon);
+        RUN.tdDew = (RUN.tdDew || 0) + dewGain;
+        if (RUN.floats.length < 40 && (!demon.isSwarm || Math.random() < 0.5)) {
+          RUN.floats.push({ x: demon.x + 12, y: demon.y - 26, vy: -42, text: `+${dewGain} 💧`, color: '#7DD3FC', t: 0, dur: 0.78, big: false });
+        }
+        if (RUN.tdSelectedPad >= 0) renderTdBuildBar();
       }
       if (demon.isElite || demon.isBoss || (!demon.isSwarm && Math.random() < 0.22)) {
         RUN.mpOrbs.push({ x: demon.x, y: demon.y - 10, vx: (Math.random() - 0.5) * 70, vy: -55, mp: demon.isElite ? 9 : 5, t: 0 });
@@ -3193,6 +3377,9 @@
     paused = false;
     document.body.classList.remove('in-battle');
     document.body.dataset.state = 'sanctuary';
+    closeTdBuildBar();
+    const hudDew = document.getElementById('hud-td-dew');
+    if (hudDew) hudDew.style.display = 'none';
     closeModal();
     releaseJoystick();
     Object.keys(KEYS).forEach(k => { KEYS[k] = false; });
@@ -5253,6 +5440,107 @@
       }
     }
 
+    // Realm 2 Moonlight Lantern Towers Simulation (Inspire Aura + 4 Distinct Tower Weapons)
+    if (RUN.tdMode && window.DMP_TD) {
+      const td = window.DMP_TD;
+      const heroLead = RUN.squad[RUN.controlledSlot] || RUN.squad[0];
+      for (const tower of RUN.tdTowers) {
+        if (tower.recoil > 0) tower.recoil = Math.max(0, tower.recoil - sdt * 4.5);
+        tower.inspired = !!(heroLead && heroLead.meditateTimer <= 0 && Math.hypot(heroLead.x - tower.x, heroLead.y - tower.y) <= td.INSPIRE_RADIUS);
+        const haste = (tower.inspired ? td.INSPIRE_HASTE : 1.0) * (RUN.feverTimer > 0 ? 1.25 : 1.0);
+        tower.cd -= sdt * haste;
+        if (tower.cd <= 0) {
+          const target = td.selectTowerTarget(tower, RUN.demons, RUN.tdPath);
+          if (target) {
+            const stats = td.getTowerStats(tower.type, tower.level);
+            tower.cd = stats.fireCd;
+            tower.recoil = 1.0;
+            if (tower.type === 'bell') {
+              AudioFX.volleyPop();
+              const ang = Math.atan2((target.y - 16) - (tower.y - 26), target.x - tower.x);
+              RUN.projs.push({
+                x: tower.x + Math.cos(ang) * 12,
+                y: tower.y - 26 + Math.sin(ang) * 10,
+                vx: Math.cos(ang) * 530,
+                vy: Math.sin(ang) * 530,
+                color: '#FBBF24',
+                power: stats.power,
+                isCrit: tower.level >= 3 && Math.random() < 0.25,
+                pierceLeft: tower.level >= 3 ? 2 : 1,
+                splash: 0,
+                slow: 0,
+                hitIds: new Set(),
+                life: 1.1,
+              });
+            } else if (tower.type === 'vortex') {
+              AudioFX.pulse();
+              RUN.vortexes.push({ x: target.x, y: target.y, r: stats.pullR, pull: 195 + tower.level * 25, t: 0, dur: 1.55, color: '#38BDF8' });
+              RUN.rings.push({ x: target.x, y: target.y, r: 10, maxR: stats.pullR, color: '#7DD3FC', t: 0, dur: 0.36 });
+              for (const d of RUN.demons) {
+                if (d.hp > 0 && Math.hypot(d.x - target.x, d.y - target.y) <= stats.pullR) {
+                  d.slowTimer = Math.max(d.slowTimer || 0, 2.2);
+                  d.slowFactor = Math.min(d.slowFactor || 1, stats.slowFactor);
+                  purifyDemon(d, stats.power, false, (target.x - d.x) / 60, (target.y - d.y) / 60);
+                }
+              }
+            } else if (tower.type === 'mortar') {
+              AudioFX.meleeSlam();
+              RUN.tdMortars.push({
+                sx: tower.x, sy: tower.y - 28,
+                tx: target.x, ty: target.y,
+                t: 0, dur: 0.48,
+                power: stats.power,
+                splashR: stats.splashR,
+              });
+            } else if (tower.type === 'prism') {
+              AudioFX.beamFan();
+              const hitSet = new Set([target]);
+              const chain = [target];
+              let cur = target;
+              for (let c = 1; c < stats.chainCount; c++) {
+                let nextD = null, bestDist = 148;
+                for (const d of RUN.demons) {
+                  if (d.hp <= 0 || hitSet.has(d) || !isDemonTargetable(d)) continue;
+                  const dist = Math.hypot(d.x - cur.x, d.y - cur.y);
+                  if (dist < bestDist) { bestDist = dist; nextD = d; }
+                }
+                if (!nextD) break;
+                hitSet.add(nextD);
+                chain.push(nextD);
+                cur = nextD;
+              }
+              const pts = [{ x: tower.x, y: tower.y - 30 }, ...chain.map(c => ({ x: c.x, y: c.y - 16 }))];
+              RUN.tdBeams.push({ pts, t: 0, dur: 0.24, color: '#C084FC' });
+              chain.forEach((d, idx) => {
+                purifyDemon(d, stats.power * (idx === 0 ? 1 : 0.78), idx === 0, 0, -0.4, idx === 0 ? 1 : 0);
+              });
+            }
+          }
+        }
+      }
+      // Update Mortar Shells
+      for (let i = RUN.tdMortars.length - 1; i >= 0; i--) {
+        const m = RUN.tdMortars[i];
+        m.t += sdt;
+        if (m.t >= m.dur) {
+          RUN.tdMortars.splice(i, 1);
+          AudioFX.pillarDrop();
+          RUN.rings.push({ x: m.tx, y: m.ty, r: 10, maxR: m.splashR, color: '#F472B6', t: 0, dur: 0.34 });
+          spawnSparkles(m.tx, m.ty - 10, 6, '#FBCFE8');
+          for (const d of RUN.demons) {
+            if (d.hp > 0 && Math.hypot(d.x - m.tx, d.y - m.ty) <= m.splashR) {
+              purifyDemon(d, m.power, false, (d.x - m.tx) / 50, (d.y - m.ty) / 50);
+            }
+          }
+        }
+      }
+      // Update Prism Chain Beams
+      for (let i = RUN.tdBeams.length - 1; i >= 0; i--) {
+        RUN.tdBeams[i].t += sdt;
+        if (RUN.tdBeams[i].t >= RUN.tdBeams[i].dur) RUN.tdBeams.splice(i, 1);
+      }
+    }
+
     // Update Projectiles
     for (let i = RUN.projs.length - 1; i >= 0; i--) {
       const p = RUN.projs[i];
@@ -5389,6 +5677,31 @@
             break;
           }
         }
+      }
+      // Movement: Realm 2 Tower Defense follows the winding S-curve moonlight trail!
+      if (RUN.tdMode && window.DMP_TD && RUN.tdPath && RUN.tdPath.length > 1) {
+        const sp = d.spd * d.slowFactor * sdt;
+        const step = window.DMP_TD.advanceAlongPath(d, RUN.tdPath, sp);
+        d.x = Math.max(26, Math.min(LOG_W - 26, step.x + sepX * sdt * 0.35));
+        d.y = step.y + sepY * sdt * 0.2;
+        d.wpIdx = step.wpIdx;
+        d.pathProgress = step.progress;
+        if (Math.abs(step.dx) > 0.15) d.facing = step.dx >= 0 ? 1 : -1;
+        if ((d.archetype === 'golem' || d.isBoss) && d.y > 40) {
+          d.stompCd -= sdt;
+          if (d.stompCd <= 0) {
+            spawnDustPuff(d.x, d.y + 2, 2, '#E5E7EB', 16, 0.85);
+            d.stompCd = 0.65;
+          }
+        }
+        if (step.reachedEnd || Math.hypot(STATUE_POS.x - d.x, (STATUE_POS.y - 26) - d.y) <= 36) {
+          const drain = (d.isBoss ? 140 : 48) * sdt;
+          RUN.hp = Math.max(0, RUN.hp - drain);
+          RUN.statueShake = Math.min(1, RUN.statueShake + sdt * 3.5);
+          AudioFX.statueHit();
+          if (RUN.hp <= 0) { endRun(false); return; }
+        }
+        continue;
       }
       // Interactive target selection: flank toward active Spirit Egg, chase Hero if Imp, or march to Sanctuary!
       const eggObj = (RUN.twistObj && RUN.twistObj.kind === 'spirit_egg' && RUN.activeTwist && !RUN.activeTwist.completed) ? RUN.twistObj : null;
@@ -5666,6 +5979,153 @@
       const tNow = performance.now() * 0.055;
       ctx.translate(Math.sin(tNow * 1.7) * mag, Math.cos(tNow * 2.3) * mag);
     }
+    // Realm 2 Moonlight Tower Defense: Pre-baked Winding Moonlit S-Curve Road (0.05ms blit!) + 6 Stone Lantern Pads + Built Towers
+    if (RUN.tdMode && RUN.tdPath && RUN.tdPath.length > 1) {
+      if (!renderCanvas._tdRoadCv) {
+        const rcv = document.createElement('canvas');
+        rcv.width = LOG_W;
+        rcv.height = LOG_H;
+        const rctx = rcv.getContext('2d');
+        const pts = RUN.tdPath;
+        rctx.lineCap = 'round';
+        rctx.lineJoin = 'round';
+        rctx.beginPath();
+        rctx.moveTo(pts[0].x, pts[0].y);
+        for (let p = 1; p < pts.length; p++) rctx.lineTo(pts[p].x, pts[p].y);
+        // Outer carved dark-indigo ink curb
+        rctx.strokeStyle = 'rgba(15, 23, 42, 0.80)';
+        rctx.lineWidth = 46;
+        rctx.stroke();
+        // Inner moonlit stone road surface
+        rctx.strokeStyle = 'rgba(148, 185, 214, 0.44)';
+        rctx.lineWidth = 36;
+        rctx.stroke();
+        // Crisp center moonlight guide dashes (baked once!)
+        rctx.strokeStyle = 'rgba(186, 230, 253, 0.68)';
+        rctx.lineWidth = 3;
+        rctx.setLineDash([10, 14]);
+        rctx.stroke();
+        rctx.setLineDash([]);
+        renderCanvas._tdRoadCv = rcv;
+      }
+      ctx.drawImage(renderCanvas._tdRoadCv, 0, 0, LOG_W, LOG_H);
+
+      // 6 Tactical Lantern Build Pads & Placed Comic-Ink Towers
+      const heroLead = RUN.squad[RUN.controlledSlot] || RUN.squad[0];
+      const td = window.DMP_TD;
+      RUN.tdPads.forEach(pad => {
+        const tower = RUN.tdTowers.find(t => t.padId === pad.id);
+        const isSel = RUN.tdSelectedPad === pad.id;
+        // Draw preview range ring when pad is selected
+        if (isSel) {
+          const rng = tower && td ? td.getTowerStats(tower.type, tower.level).range : 165;
+          ctx.save();
+          ctx.fillStyle = 'rgba(125, 211, 252, 0.12)';
+          ctx.strokeStyle = 'rgba(253, 224, 71, 0.82)';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.arc(pad.x, pad.y, rng, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
+        // Stone Pedestal Base
+        ctx.save();
+        ctx.fillStyle = isSel ? '#FEF08A' : '#334155';
+        ctx.strokeStyle = '#141418';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.ellipse(pad.x, pad.y + 4, 24, 15, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = tower ? '#475569' : '#1E293B';
+        ctx.beginPath(); ctx.ellipse(pad.x, pad.y, 19, 11.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        if (!tower) {
+          // Pulsing Build Socket "+" glyph
+          const pulse = 0.65 + 0.35 * Math.sin(RUN.time * 4.2 + pad.id);
+          ctx.strokeStyle = isSel ? '#141418' : `rgba(125, 211, 252, ${pulse})`;
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.moveTo(pad.x - 6, pad.y); ctx.lineTo(pad.x + 6, pad.y);
+          ctx.moveTo(pad.x, pad.y - 6); ctx.lineTo(pad.x, pad.y + 6);
+          ctx.stroke();
+        } else {
+          // Warm Hero Inspire link beam when Guardian stands near tower
+          if (tower.inspired && heroLead) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(253, 224, 71, 0.62)';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath(); ctx.moveTo(heroLead.x, heroLead.y - 24); ctx.lineTo(tower.x, tower.y - 20); ctx.stroke();
+            ctx.restore();
+          }
+          // Comic-Ink Lantern Tower Silhouette
+          const scale = 1 + (tower.level - 1) * 0.10;
+          const kick = tower.recoil * 4.5;
+          ctx.translate(pad.x, pad.y - kick);
+          ctx.scale(scale, scale);
+          ctx.strokeStyle = '#141418';
+          ctx.lineWidth = 2.4;
+          ctx.lineJoin = 'round';
+          if (tower.type === 'bell') {
+            ctx.fillStyle = '#78350F';
+            ctx.fillRect(-5, -24, 10, 22); ctx.strokeRect(-5, -24, 10, 22);
+            ctx.fillStyle = '#FBBF24';
+            ctx.beginPath(); ctx.arc(0, -28, 12, Math.PI, 0); ctx.lineTo(14, -14); ctx.lineTo(-14, -14); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#FEF08A';
+            ctx.beginPath(); ctx.arc(0, -12, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          } else if (tower.type === 'vortex') {
+            ctx.fillStyle = '#0369A1';
+            ctx.beginPath(); ctx.moveTo(0, -40); ctx.lineTo(12, -16); ctx.lineTo(0, -4); ctx.lineTo(-12, -16); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#7DD3FC';
+            ctx.beginPath(); ctx.arc(0, -20, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          } else if (tower.type === 'mortar') {
+            ctx.fillStyle = '#BE185D';
+            ctx.beginPath(); ctx.ellipse(0, -12, 15, 11, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#F472B6';
+            ctx.beginPath(); ctx.ellipse(0, -24, 12, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#FEF08A';
+            ctx.beginPath(); ctx.arc(0, -24, 4.5, 0, Math.PI * 2); ctx.fill();
+          } else {
+            ctx.fillStyle = '#6D28D9';
+            ctx.beginPath(); ctx.moveTo(0, -44); ctx.lineTo(11, -20); ctx.lineTo(7, -4); ctx.lineTo(-7, -4); ctx.lineTo(-11, -20); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#E9D5FF';
+            ctx.beginPath(); ctx.arc(0, -24, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          }
+          // Level Stars above tower
+          ctx.fillStyle = '#FDE047';
+          ctx.font = '800 10px "Baloo 2", "Fredoka", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.strokeStyle = '#141418'; ctx.lineWidth = 3;
+          const lvTxt = '★'.repeat(tower.level);
+          ctx.strokeText(lvTxt, 0, -46);
+          ctx.fillText(lvTxt, 0, -46);
+        }
+        ctx.restore();
+      });
+
+      // Arcing Lotus Mortar Shells
+      RUN.tdMortars.forEach(m => {
+        const p = Math.max(0, Math.min(1, m.t / m.dur));
+        const x = m.sx + (m.tx - m.sx) * p;
+        const y = m.sy + (m.ty - m.sy) * p - Math.sin(p * Math.PI) * 76;
+        ctx.save();
+        ctx.fillStyle = '#F472B6'; ctx.strokeStyle = '#141418'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(x, y, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#FEF08A';
+        ctx.beginPath(); ctx.arc(x - 2, y - 2, 2.6, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      });
+
+      // Chaining Aurora Prism Beams
+      RUN.tdBeams.forEach(b => {
+        const a = Math.max(0, 1 - b.t / b.dur);
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.strokeStyle = '#A855F7'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        b.pts.forEach((pt, idx) => { if (idx === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y); });
+        ctx.stroke();
+        ctx.strokeStyle = '#FAF5FF'; ctx.lineWidth = 2.6;
+        ctx.stroke();
+        ctx.restore();
+      });
+    }
+
     // v5.0 Fading Ground Decals (purified lotus blooms & solar scorches)
     RUN.decals.forEach(dc => {
       const a = Math.max(0, (1 - dc.t / dc.dur) * 0.28);
@@ -7765,6 +8225,15 @@
       syncHudSafeLine();
     }
     el.hudPurified.textContent = `${RUN.purified} Freed`;
+    const dewHud = document.getElementById('hud-td-dew');
+    if (dewHud) {
+      if (RUN.tdMode) {
+        dewHud.style.display = 'inline-flex';
+        dewHud.textContent = `${RUN.tdDew || 0} Dew`;
+      } else {
+        dewHud.style.display = 'none';
+      }
+    }
     if (el.threatPill) {
       const dir = calcPowerDirector();
       if (RUN.wave >= 2 || RUN.mode === 'bossrush') {
@@ -8081,7 +8550,7 @@
       const staticKey = !RUN
         ? `home:${SAVE.selectedStage}`
         : (paused || RUN.ended)
-          ? `p:${RUN.wave}:${RUN.purified}:${RUN.squad.length}:${Math.round(RUN.hp)}:${Math.round(RUN.fever)}`
+          ? `p:${RUN.wave}:${RUN.purified}:${RUN.squad.length}:${Math.round(RUN.hp)}:${Math.round(RUN.fever)}:${RUN.tdSelectedPad}:${(RUN.tdTowers || []).length}:${RUN.tdDew}`
           : '';
       if (staticKey && loop._lastStaticKey === staticKey) return;
       loop._lastStaticKey = staticKey;
@@ -8620,9 +9089,18 @@
     };
   }
   canvas.addEventListener('pointerdown', e => {
-    if (!RUN || paused || RUN.ended || JOY.active) return;
+    if (!RUN || RUN.ended || JOY.active) return;
     AudioFX.init();
     const pt = canvasCoords(e);
+    if (RUN.tdMode && RUN.tdPads && RUN.tdPads.length > 0) {
+      const hitPad = RUN.tdPads.find(p => Math.hypot(p.x - pt.x, p.y - pt.y) <= 44);
+      if (hitPad) {
+        openTdBuildBar(hitPad.id);
+        return;
+      }
+      if (RUN.tdSelectedPad >= 0) closeTdBuildBar();
+    }
+    if (paused) return;
     JOY.active = true;
     JOY.dragging = false;
     JOY.pointerId = e.pointerId;

@@ -103,4 +103,13 @@ test('Phase 1: Illustrated 5-Biome World Map, 12-Wave Story Arc, Chain-Purify & 
   assert.ok(js.includes('cinder_boar') && js.includes('frost_wisp') && js.includes('bramble'), 'Biome-native monster archetypes must exist');
 });
 
+test('Realm 2: Moonlight Grove Lantern Tower Defense mode is wired end-to-end', () => {
+  for (const id of ['hud-td-dew', 'td-build-bar', 'td-bar-title', 'td-bar-dew', 'td-bar-body', 'td-bar-close', 'stage-mode-badge']) {
+    assert.ok(html.includes(`id="${id}"`), `Missing Tower Defense DOM id: ${id}`);
+  }
+  assert.ok(html.includes('js/tower_defense.js'), 'index.html must load js/tower_defense.js');
+  assert.ok(js.includes("gameplayMode: 'tower_defense'") && js.includes('function buildTowerOnPad') && js.includes('window.DMP_TD.advanceAlongPath'), 'Realm 2 Tower Defense loop & builder must be wired in js/game.js');
+});
+
+
 

@@ -2767,6 +2767,186 @@ body.in-battle #studio-battle-view { display: flex; }
 .tag-chip.Blossom { color: #B8326A; }
 .tag-chip.Lotus { color: #166596; }
 
+/* ===== REALM 2: MOONLIGHT LANTERN TOWER DEFENSE UI ===== */
+.realm-mode-line {
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #0369A1;
+  letter-spacing: 0.01em;
+}
+.realm-mode-line.td-mode {
+  color: #6D28D9;
+}
+
+.hud-td-dew {
+  margin-left: 4px;
+  padding-left: 8px;
+  border-left: 1.5px solid rgba(125, 211, 252, 0.38);
+  color: #7DD3FC;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.72);
+}
+
+.td-build-bar {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 162px;
+  z-index: 26;
+  background: #FAF6EE;
+  color: #141418;
+  border: 2.5px solid #141418;
+  border-radius: 14px;
+  box-shadow: 0 10px 26px rgba(6, 12, 18, 0.62), 0 3px 0 #141418;
+  padding: 8px 10px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  pointer-events: auto;
+}
+.td-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.td-bar-title {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #141418;
+}
+.td-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.td-bar-dew {
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #0369A1;
+  font-variant-numeric: tabular-nums;
+}
+.td-bar-close {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1.5px solid #141418;
+  background: #EFE9DC;
+  color: #141418;
+  font-weight: 800;
+  font-size: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.td-bar-close:hover { background: #E2DAC9; }
+
+.td-bar-body {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.td-bar-body.manage-mode {
+  grid-template-columns: 1.5fr 1fr;
+}
+
+.td-tower-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  min-height: 70px;
+  padding: 6px 4px 5px;
+  border-radius: 10px;
+  border: 2px solid #141418;
+  background: #FFFFFF;
+  color: #141418;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #141418;
+  transition: transform 110ms var(--ease-out), background-color 110ms var(--ease-out);
+}
+.td-tower-btn:hover:not(:disabled) {
+  background: #FFFDF0;
+  transform: translateY(-1px);
+}
+.td-tower-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #141418;
+}
+.td-tower-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+.td-tower-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #141418;
+  flex-shrink: 0;
+}
+.td-tower-name {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.05;
+  text-align: center;
+}
+.td-tower-role {
+  font-size: 9px;
+  font-weight: 700;
+  color: #526059;
+  line-height: 1.05;
+}
+.td-tower-cost {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  color: #0369A1;
+  font-variant-numeric: tabular-nums;
+}
+
+.td-manage-info {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  font-weight: 600;
+  color: #37433E;
+  line-height: 1.3;
+  background: #F2ECE0;
+  border: 1.5px solid #D8D0C1;
+  border-radius: 8px;
+  padding: 5px 8px;
+}
+.td-upg-btn,
+.td-sell-btn {
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 2px solid #141418;
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #141418;
+}
+.td-upg-btn {
+  background: #F6C95E;
+  color: #141418;
+}
+.td-upg-btn:hover:not(:disabled) { background: #FDE047; }
+.td-upg-btn:disabled { opacity: 0.48; cursor: not-allowed; box-shadow: none; }
+.td-sell-btn {
+  background: #FEE2E2;
+  color: #991B1B;
+}
+.td-sell-btn:hover { background: #FECACA; }
+
 /* Respect Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

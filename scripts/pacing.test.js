@@ -252,8 +252,8 @@ test('World Map Star Ratings and Realm Unlocks evaluate accurately', () => {
   assert.equal(pacing.evaluateStageStars(12, 12, 0.35), 1, '<60% HP clear earns 1 star');
 
   assert.equal(pacing.isRealmUnlocked(1, { 1: 0 }, { 1: 0 }), true, 'Realm 1 is always unlocked');
-  assert.equal(pacing.isRealmUnlocked(2, { 1: 11 }, { 1: 0 }), false, 'Realm 2 stays locked until Realm 1 Wave 12');
-  assert.equal(pacing.isRealmUnlocked(2, { 1: 12 }, { 1: 0 }), true, 'Realm 2 unlocks when Realm 1 reaches Wave 12');
+  assert.equal(pacing.isRealmUnlocked(2, { 1: 0 }, { 1: 0 }), true, 'Realm 2 (Lantern Tower Defense) is open from the start');
+  assert.equal(pacing.isRealmUnlocked(3, { 1: 12, 2: 11 }, { 1: 3, 2: 0 }), false, 'Realm 3 stays locked until Realm 2 Wave 12');
   assert.equal(pacing.isRealmUnlocked(3, { 1: 12, 2: 0 }, { 1: 3, 2: 1 }), true, 'Realm 3 unlocks when Realm 2 has >=1 star');
 });
 
