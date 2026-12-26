@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "node --check server.js && node --check js/pacing.js && node --check js/tower_defense.js && node --check js/game.js && node scripts/verify_release.js",
-    "lint": "node --check server.js && node --check js/pacing.js && node --check js/tower_defense.js && node --check js/game.js"
+    "build": "node --check server.js && node --check js/pacing.js && node --check js/tower_defense.js && node --check js/tower_capture.js && node --check js/game.js && node scripts/verify_release.js",
+    "lint": "node --check server.js && node --check js/pacing.js && node --check js/tower_defense.js && node --check js/tower_capture.js && node --check js/game.js"
   },
   "dependencies": {
     "express": "^4.21.2"

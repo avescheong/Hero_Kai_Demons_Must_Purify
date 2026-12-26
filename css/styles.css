@@ -2947,6 +2947,286 @@ body.in-battle #studio-battle-view { display: flex; }
 }
 .td-sell-btn:hover { background: #FECACA; }
 
+/* ===== REALM 3: WIDESCREEN 16:9 TOWER CAPTURE (SHRINE DOMINATION) ===== */
+.realm-mode-line.cap-mode {
+  color: #B45309;
+}
+
+.cap-dom-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 12px;
+  background: rgba(16, 22, 19, 0.90);
+  border: 2px solid #141418;
+  border-radius: 12px;
+  box-shadow: 0 4px 0 rgba(10, 14, 12, 0.65);
+  color: #FAF6EE;
+  pointer-events: auto;
+}
+.cap-score-side {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 112px;
+}
+.cap-score-side.enemy {
+  justify-content: flex-end;
+}
+.cap-score-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #C7D2CC;
+}
+.cap-score-val {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.cap-score-side.player .cap-score-val { color: #FDE047; }
+.cap-score-side.enemy .cap-score-val { color: #FB7185; }
+.cap-score-rate {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #94A3B8;
+  font-variant-numeric: tabular-nums;
+}
+.cap-center-cluster {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cap-shrine-strip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.cap-node {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 2px solid #141418;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out);
+}
+.cap-node.grand {
+  width: 28px;
+  height: 28px;
+  font-size: 13px;
+  border-width: 2.5px;
+}
+.cap-node.neutral { background: #475569; color: #F1F5F9; }
+.cap-node.player { background: #F6C95E; color: #141418; }
+.cap-node.enemy { background: #E11D48; color: #FFF1F2; }
+.cap-node.contested { background: #F59E0B; color: #141418; transform: scale(1.08); }
+.cap-node.under-attack { box-shadow: 0 0 0 2px #FB7185; }
+
+.cap-clock {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 800;
+  color: #FAF6EE;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  min-width: 48px;
+  text-align: center;
+}
+.cap-clock.urgent { color: #FCA5A5; }
+
+.cap-raid-alert {
+  align-self: center;
+  margin-top: 2px;
+  padding: 2px 10px;
+  border-radius: 8px;
+  background: rgba(127, 29, 29, 0.92);
+  border: 1.5px solid #141418;
+  color: #FEF08A;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  text-shadow: 0 1px 0 #141418;
+}
+
+/* Full 16:9 Widescreen Landscape Battle Shell */
+body.landscape-battle #stage-frame {
+  background: #121A16;
+  justify-content: center;
+  align-items: center;
+}
+body.landscape-battle #game-canvas {
+  width: 100%;
+  height: auto;
+  max-height: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+}
+body.landscape-battle #hud-wave,
+body.landscape-battle #hud-stage,
+body.landscape-battle .hud-sub-row,
+body.landscape-battle .statue-hp-wrap,
+body.landscape-battle #hud-skills-tray {
+  display: none !important;
+}
+body.landscape-battle #battle-top-hud {
+  padding: 6px 10px 0;
+  gap: 0;
+  min-height: 46px;
+}
+body.landscape-battle .hud-row {
+  position: relative;
+  align-items: center;
+  min-height: 36px;
+}
+body.landscape-battle .hud-dual-bars {
+  max-width: 224px;
+  position: absolute;
+  top: 7px;
+  right: 10px;
+  width: 214px;
+  z-index: 4;
+}
+body.landscape-battle #cap-dom-bar {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: auto;
+  min-width: 440px;
+  z-index: 5;
+}
+body.landscape-battle #cap-raid-alert {
+  position: absolute;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 0;
+  white-space: nowrap;
+  max-width: calc(100% - 28px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  z-index: 6;
+}
+body.landscape-battle #toast-banner {
+  top: 54px;
+}
+body.landscape-battle #battle-bottom-dock {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 6px 12px 8px;
+  background: linear-gradient(180deg, rgba(16, 22, 19, 0) 0%, rgba(16, 22, 19, 0.90) 38%);
+}
+body.landscape-battle .solo-hero-bar {
+  width: 215px;
+  flex-shrink: 0;
+  margin: 0;
+}
+body.landscape-battle .action-skill-bar {
+  width: auto;
+  min-width: 315px;
+  max-width: 360px;
+  margin: 0;
+}
+body.landscape-battle .draft-modal-shell {
+  max-width: 540px;
+}
+
+@media (min-width: 1024px) {
+  body.landscape-battle .studio-panel {
+    display: none !important;
+  }
+  body.landscape-battle #stage-frame {
+    width: min(94vw, 1200px);
+    height: auto;
+    max-height: min(92dvh, 675px);
+    aspect-ratio: 16 / 9;
+  }
+}
+
+@media (max-width: 1023px) {
+  body.landscape-battle #stage-frame {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+  }
+  body.landscape-battle #game-canvas {
+    position: relative;
+    top: auto;
+    left: auto;
+    width: 100%;
+    height: auto;
+    max-height: calc(100dvh - 230px);
+    aspect-ratio: 16 / 9;
+  }
+  body.landscape-battle #cap-dom-bar {
+    position: static;
+    transform: none;
+    min-width: 0;
+    width: 100%;
+    padding: 4px 8px;
+    gap: 6px;
+  }
+  body.landscape-battle .cap-score-side {
+    min-width: 0;
+    gap: 4px;
+  }
+  body.landscape-battle .cap-score-label {
+    display: none;
+  }
+  body.landscape-battle .cap-score-val {
+    font-size: 16px;
+  }
+  body.landscape-battle .cap-node {
+    width: 20px;
+    height: 20px;
+    font-size: 10.5px;
+  }
+  body.landscape-battle .cap-node.grand {
+    width: 23px;
+    height: 23px;
+  }
+  body.landscape-battle .cap-clock {
+    font-size: 15px;
+    min-width: 40px;
+  }
+  body.landscape-battle .hud-dual-bars {
+    position: static;
+    width: 100%;
+    max-width: none;
+  }
+  body.landscape-battle #cap-raid-alert {
+    position: static;
+    transform: none;
+    white-space: normal;
+    max-width: 100%;
+    margin-top: 2px;
+    font-size: 11px;
+  }
+  body.landscape-battle #battle-bottom-dock {
+    flex-direction: column;
+    gap: 5px;
+    padding: 4px 8px 8px;
+  }
+  body.landscape-battle .solo-hero-bar,
+  body.landscape-battle .action-skill-bar {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+}
+
 /* Respect Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

@@ -44,6 +44,31 @@
         <div class="wave-title hud-stage-lbl" id="hud-stage">Realm 1</div>
       </div>
 
+      <!-- Realm 3 Widescreen Tower Capture Domination Scoreboard -->
+      <div id="cap-dom-bar" class="cap-dom-bar" style="display:none;" role="region" aria-label="Shrine Domination Scoreboard">
+        <div class="cap-score-side player">
+          <span class="cap-score-label">Sanctuary</span>
+          <span class="cap-score-val" id="cap-score-player">0</span>
+          <span class="cap-score-rate" id="cap-rate-player">+0/s</span>
+        </div>
+        <div class="cap-center-cluster">
+          <div class="cap-shrine-strip" id="cap-shrine-strip" aria-label="Shrine Tower Ownership">
+            <span class="cap-node neutral" data-shrine-hud="A" title="Shrine A · Jade Pavilion">A</span>
+            <span class="cap-node neutral" data-shrine-hud="B" title="Shrine B · Lantern Terrace">B</span>
+            <span class="cap-node neutral grand" data-shrine-hud="C" title="Grand Shrine C · 2x Points">C</span>
+            <span class="cap-node neutral" data-shrine-hud="D" title="Shrine D · Moon Gate">D</span>
+            <span class="cap-node neutral" data-shrine-hud="E" title="Shrine E · Blossom Courtyard">E</span>
+          </div>
+          <div class="cap-clock" id="cap-match-clock" aria-label="Match Time Remaining">5:00</div>
+        </div>
+        <div class="cap-score-side enemy">
+          <span class="cap-score-rate" id="cap-rate-enemy">+0/s</span>
+          <span class="cap-score-val" id="cap-score-enemy">0</span>
+          <span class="cap-score-label">Shadow</span>
+        </div>
+      </div>
+      <div id="cap-raid-alert" class="cap-raid-alert" style="display:none;" aria-live="polite"></div>
+
       <!-- Dual Micro-Bars: XP + Fever -->
       <div class="hud-dual-bars">
         <div class="xp-bar-wrap hud-bar-compact">
@@ -598,6 +623,7 @@
 
 <script src="js/pacing.js" defer></script>
 <script src="js/tower_defense.js" defer></script>
+<script src="js/tower_capture.js" defer></script>
 <script src="js/game.js" defer></script>
 </body>
 </html>

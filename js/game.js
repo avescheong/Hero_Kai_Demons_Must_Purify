@@ -8,6 +8,7 @@
   "map_stage1_meadow": "assets/map_stage1_meadow.webp",
   "map_stage2_moonlight_grove": "assets/map_stage2_moonlight_grove.webp",
   "map_stage3_lotus_courtyard": "assets/map_stage3_lotus_courtyard.webp",
+  "map_stage3_lotus_landscape": "assets/map_stage3_lotus_landscape.jpg",
   "map_stage4_amber_shrine": "assets/map_stage4_amber_shrine.jpg",
   "map_stage5_frost_peak": "assets/map_stage5_frost_peak.jpg",
   "world_map_sanctuary": "assets/world_map_sanctuary.jpg",
@@ -604,16 +605,16 @@
     },
     {
       id: 3, name: 'Lotus Courtyard', shortName: 'Lotus',
-      map: 'map_stage3_lotus_courtyard', mapCoords: { x: 59, y: 53 },
-      boss: 'empress', scale: 1.66,
-      gameplayMode: 'action_swarm',
-      modeLabel: 'Mode · Sacred Chain Arena',
+      map: 'map_stage3_lotus_landscape', mapCoords: { x: 59, y: 53 },
+      boss: 'empress', scale: 1.45,
+      gameplayMode: 'tower_capture',
+      modeLabel: 'Mode · Widescreen Tower Capture (5:00)',
       swarmType: 'gremlin',
       pool: ['gremlin', 'bat', 'golem', 'boar'],
       midBoss: 'grumble', finalBoss: 'empress',
       biomeTraitId: 'sacred_echo',
-      biomeTrait: 'Sacred Echo · +18% Chain-Purify Blast Radius',
-      nativeLabel: 'Swarm: Lantern Gremlin · Gloom Golem · Moody Bat',
+      biomeTrait: '16:9 Arena · 5 Shrines · 15s Capture · Boss Raids',
+      nativeLabel: 'Boss Raiders: Lord Grumble · Gloom Golem · Empress',
     },
     {
       id: 4, name: 'Amber Autumn Shrine', shortName: 'Shrine',
@@ -901,14 +902,33 @@
     return Math.round(56 + 32 * L + 6.5 * L * L);
   }
 
-  // ===== LIVE RUN STATE =====
-  const LOG_W = 540, LOG_H = 960;
+  // ===== LIVE RUN STATE (ADAPTIVE 540x960 PORTRAIT <-> 960x540 LANDSCAPE) =====
+  let RUN = null;
+  let LOG_W = 540, LOG_H = 960;
   const STATUE_POS = { x: 270, y: 810 };
   const canvas = document.getElementById('game-canvas');
   const ctx = canvas.getContext('2d');
   let CANVAS_DPR = 1;
-  let HUD_SAFE_Y = 230; // Dynamic bottom edge of #battle-top-hud (including skill icons tray) in logical canvas Y
+  let HUD_SAFE_Y = 230; // Dynamic bottom edge of #battle-top-hud in logical canvas Y
+  function getArenaBounds() {
+    if (RUN && RUN.captureMode) {
+      return { minX: 62, maxX: LOG_W - 62, minY: 64, maxY: LOG_H - 54 };
+    }
+    return { minX: 46, maxX: LOG_W - 46, minY: 175, maxY: STATUE_POS.y - 24 };
+  }
+  function setArenaOrientation(isLandscape) {
+    const land = !!isLandscape;
+    LOG_W = land ? 960 : 540;
+    LOG_H = land ? 540 : 960;
+    document.body.classList.toggle('landscape-battle', land);
+    if (renderCanvas) renderCanvas._tdRoadCv = null;
+    syncCanvasDPR();
+  }
   function syncHudSafeLine() {
+    if (RUN && RUN.captureMode) {
+      HUD_SAFE_Y = 56;
+      return;
+    }
     const hudEl = document.getElementById('battle-top-hud');
     if (!hudEl || !canvas) return;
     const cRect = canvas.getBoundingClientRect();
@@ -935,7 +955,6 @@
   syncCanvasDPR();
   window.addEventListener('resize', syncCanvasDPR);
 
-  let RUN = null;
   let speedMult = 1;
   let paused = false;
   let lastTs = 0;
@@ -1099,7 +1118,7 @@
     if (window.DMP_PACING && typeof window.DMP_PACING.isRealmUnlocked === 'function') {
       return window.DMP_PACING.isRealmUnlocked(stageId, SAVE.bestWave, SAVE.stars);
     }
-    return stageId <= 2 || (SAVE.bestWave[stageId - 1] || 0) >= 12 || (SAVE.stars && (SAVE.stars[stageId - 1] || 0) >= 1);
+    return stageId <= 3 || (SAVE.bestWave[stageId - 1] || 0) >= 12 || (SAVE.stars && (SAVE.stars[stageId - 1] || 0) >= 1);
   }
 
   function renderWorldMap() {
@@ -1171,6 +1190,7 @@
     if (modeBadgeEl) {
       modeBadgeEl.textContent = st.modeLabel || 'Mode · Action Swarm';
       modeBadgeEl.classList.toggle('td-mode', st.gameplayMode === 'tower_defense');
+      modeBadgeEl.classList.toggle('cap-mode', st.gameplayMode === 'tower_capture');
     }
     const traitEl = document.getElementById('stage-biome-trait');
     if (traitEl) traitEl.textContent = st.biomeTrait || '';
@@ -1180,9 +1200,16 @@
     const best = Math.min(12, SAVE.bestWave[st.id] || 0);
     const bestEl = document.getElementById('stage-card-best');
     if (bestEl) {
-      bestEl.textContent = best >= 12
-        ? `Realm Cleared · 12 / 12 · ${stars} / 3 ★`
-        : `Best Wave · ${best} / 12 · ${stars} / 3 ★`;
+      if (st.gameplayMode === 'tower_capture') {
+        const bestCap = SAVE.bestCaptureScore || 0;
+        bestEl.textContent = bestCap > 0
+          ? `Best Domination · ${bestCap} pts · ${stars} / 3 ★`
+          : `5:00 Domination Match · ${stars} / 3 ★`;
+      } else {
+        bestEl.textContent = best >= 12
+          ? `Realm Cleared · 12 / 12 · ${stars} / 3 ★`
+          : `Best Wave · ${best} / 12 · ${stars} / 3 ★`;
+      }
     }
     const lockNote = document.getElementById('stage-lock-note');
     const startBtn = document.getElementById('btn-start-battle');
@@ -1202,19 +1229,34 @@
     if (typeof syncModePills === 'function') syncModePills();
 
     const cRow = document.getElementById('stage-chests-row');
-    const milestones = [
-      { idx: 0, wave: 4,  cls: 'green',  icon: 12, label: 'W4' },
-      { idx: 1, wave: 8,  cls: 'blue',   icon: 13, label: 'W8' },
-      { idx: 2, wave: 12, cls: 'purple', icon: 14, label: 'W12' },
-    ];
-    cRow.innerHTML = milestones.map(m => {
-      const done = (SAVE.bestWave[st.id] || 0) >= m.wave;
-      return `<div class="chest-box ${m.cls} ${done ? 'claimed' : ''}">
-        <div class="skill-icon-circle" style="width:24px; height:24px; ${skillIconBgStyle(m.icon, 24)}"></div>
-        <span>${m.label}${done ? ' ✓' : ''}</span>
-      </div>`;
-    }).join('');
-    document.getElementById('btn-blitz').disabled = !unlocked || (SAVE.bestWave[st.id] || 0) < 6;
+    if (st.gameplayMode === 'tower_capture') {
+      const capMilestones = [
+        { starReq: 1, cls: 'green',  icon: 12, label: '1★ Win' },
+        { starReq: 2, cls: 'blue',   icon: 13, label: '2★ +120' },
+        { starReq: 3, cls: 'purple', icon: 14, label: '3★ 3+ Shrines' },
+      ];
+      cRow.innerHTML = capMilestones.map(m => {
+        const done = stars >= m.starReq;
+        return `<div class="chest-box ${m.cls} ${done ? 'claimed' : ''}">
+          <div class="skill-icon-circle" style="width:24px; height:24px; ${skillIconBgStyle(m.icon, 24)}"></div>
+          <span>${m.label}${done ? ' ✓' : ''}</span>
+        </div>`;
+      }).join('');
+    } else {
+      const milestones = [
+        { idx: 0, wave: 4,  cls: 'green',  icon: 12, label: 'W4' },
+        { idx: 1, wave: 8,  cls: 'blue',   icon: 13, label: 'W8' },
+        { idx: 2, wave: 12, cls: 'purple', icon: 14, label: 'W12' },
+      ];
+      cRow.innerHTML = milestones.map(m => {
+        const done = (SAVE.bestWave[st.id] || 0) >= m.wave;
+        return `<div class="chest-box ${m.cls} ${done ? 'claimed' : ''}">
+          <div class="skill-icon-circle" style="width:24px; height:24px; ${skillIconBgStyle(m.icon, 24)}"></div>
+          <span>${m.label}${done ? ' ✓' : ''}</span>
+        </div>`;
+      }).join('');
+    }
+    document.getElementById('btn-blitz').disabled = !unlocked || st.gameplayMode === 'tower_capture' || (SAVE.bestWave[st.id] || 0) < 6;
     renderWorldMap();
   }
 
@@ -1547,7 +1589,8 @@
       waveClearDelay: 0,
       bossPatternCd: 2.8,
       fireflies: Array.from({ length: 18 }, () => ({
-        x: Math.random() * 540, y: 120 + Math.random() * 680,
+        x: Math.random() * (st.gameplayMode === 'tower_capture' ? 960 : 540),
+        y: (st.gameplayMode === 'tower_capture' ? 68 : 120) + Math.random() * (st.gameplayMode === 'tower_capture' ? 410 : 680),
         vx: (Math.random() - 0.5) * 18, vy: -8 - Math.random() * 14,
         r: 1.8 + Math.random() * 2.2, ph: Math.random() * Math.PI * 2
       })),
@@ -1600,8 +1643,25 @@
       tdMortars: [],
       tdBeams: [],
       tdTipShown: false,
+      // Realm 3 Lotus Courtyard 16:9 Widescreen Tower Capture ("Shrine Domination") state
+      captureMode: st.gameplayMode === 'tower_capture' && !!window.DMP_CAP,
+      capShrines: window.DMP_CAP ? window.DMP_CAP.createShrines() : [],
+      capTimeLeft: window.DMP_CAP ? window.DMP_CAP.MATCH_DURATION_SEC : 300,
+      capPlayerScore: 0,
+      capEnemyScore: 0,
+      capPlayerRate: 0,
+      capEnemyRate: 0,
+      capBossRoster: window.DMP_CAP ? window.DMP_CAP.buildBossCommanderRoster((SAVE.codex && SAVE.codex.purifiedByType) || {}) : [],
+      capRaidIdx: 0,
+      capRaidCd: 6.5,
+      capSkirmishCd: 3.5,
+      capRaidsBroken: 0,
+      capAlertText: '',
+      capAlertTimer: 0,
+      capRespawnTimer: 0,
     };
     closeTdBuildBar();
+    setArenaOrientation(RUN.captureMode);
     paused = false;
     document.body.classList.add('in-battle');
     document.body.dataset.state = 'playing';
@@ -2097,13 +2157,16 @@
     const angles = [-0.75, 0.75, -1.45, 1.45];
     const a = angles[slotIdx % 4];
     const dist = def.role === 'melee' ? 145 : 95;
+    const isCap = !!(RUN && RUN.captureMode && window.DMP_CAP);
+    const spawnX = isCap ? (window.DMP_CAP.PLAYER_SPAWN.x + slotIdx * 24) : (STATUE_POS.x + Math.sin(a) * dist);
+    const spawnY = isCap ? (window.DMP_CAP.PLAYER_SPAWN.y + (slotIdx === 0 ? 0 : 28)) : (STATUE_POS.y - Math.cos(a) * dist * 0.7 - 40);
     return {
       def,
       slotIdx,
-      x: STATUE_POS.x + Math.sin(a) * dist,
-      y: STATUE_POS.y - Math.cos(a) * dist * 0.7 - 40,
-      homeX: STATUE_POS.x + Math.sin(a) * dist,
-      homeY: STATUE_POS.y - Math.cos(a) * dist * 0.7 - 40,
+      x: spawnX,
+      y: spawnY,
+      homeX: spawnX,
+      homeY: spawnY,
       facing: 1,
       cd: 0.2,
       powerMult: (1 + metaLv * 0.14) * getHeroMastery(def.id).powerBonus,
@@ -2510,12 +2573,18 @@
           h0.hp = h0.maxHp;
         }
       }
-      startNextWave();
-      showToast(sw > 1
-        ? `🧪 Test Jump: Wave ${sw} (Lv.${RUN.lvl} ${RUN.squad[0].def.name})!`
-        : RUN.tdMode
-          ? `🏮 Lantern Tower Defense: Tap Stone Pads to build towers! Stand nearby for +32% Inspire!`
-          : `⚔️ Solo Action: ${RUN.squad[0].def.name}! Use 1/2/3 Skills (MP) & Shift Dash!`);
+      if (RUN.captureMode) {
+        RUN.wave = 1;
+        RUN.waveActive = true;
+        showToast('🏯 Shrine Domination (5:00): Hold Shrines A–E (15s capture) & stop Boss Raids!');
+      } else {
+        startNextWave();
+        showToast(sw > 1
+          ? `🧪 Test Jump: Wave ${sw} (Lv.${RUN.lvl} ${RUN.squad[0].def.name})!`
+          : RUN.tdMode
+            ? `🏮 Lantern Tower Defense: Tap Stone Pads to build towers! Stand nearby for +32% Inspire!`
+            : `⚔️ Solo Action: ${RUN.squad[0].def.name}! Use 1/2/3 Skills (MP) & Shift Dash!`);
+      }
     }
     syncBattleHUD();
   }
@@ -3019,6 +3088,22 @@
         }
         if (RUN.tdSelectedPad >= 0) renderTdBuildBar();
       }
+      // Realm 3 Widescreen Tower Capture: Boss Commander defeated = +35 Domination Bonus + Skill Draft!
+      if (RUN.captureMode && window.DMP_CAP && demon.isBoss) {
+        const bonus = window.DMP_CAP.BOSS_RAID_BONUS_PTS || 35;
+        RUN.capPlayerScore += bonus;
+        RUN.capRaidsBroken = (RUN.capRaidsBroken || 0) + 1;
+        addFeverCharge(25);
+        spawnComicPop(demon.x, demon.y - 34, `RAID BROKEN! +${bonus}`, '#FDE047', 1.24, true);
+        showToast(`🏆 ${demon.def.name} purified! +${bonus} Domination & Skill Evolution!`);
+        if (document.getElementById('modal-draft').classList.contains('open')) {
+          RUN.pendingDrafts = RUN.pendingDrafts || [];
+          RUN.pendingDrafts.push('upgrade');
+        } else {
+          AudioFX.levelUp();
+          openDraft('upgrade');
+        }
+      }
       if (demon.isElite || demon.isBoss || (!demon.isSwarm && Math.random() < 0.22)) {
         RUN.mpOrbs.push({ x: demon.x, y: demon.y - 10, vx: (Math.random() - 0.5) * 70, vy: -55, mp: demon.isElite ? 9 : 5, t: 0 });
       }
@@ -3082,8 +3167,9 @@
       if (demon.archetype === 'sproutling' && RUN.demons.length < 44) {
         const dirNow = calcPowerDirector();
         for (let sp = 0; sp < 2; sp++) {
+          const abSp = getArenaBounds();
           const sx = Math.max(46, Math.min(LOG_W - 46, demon.x + (sp === 0 ? -24 : 24)));
-          const sy = Math.max(HUD_SAFE_Y + 8, Math.min(STATUE_POS.y - 46, demon.y + (Math.random() - 0.5) * 16));
+          const sy = Math.max(abSp.minY, Math.min(abSp.maxY - 12, demon.y + (Math.random() - 0.5) * 16));
           spawnDemon({ type: 'mini_sprout', x: sx, y: sy, hpMult: dirNow.hpMult * 0.45, spdMult: dirNow.spdMult * 1.15, isSwarm: true });
         }
       }
@@ -3153,21 +3239,40 @@
     }
   }
 
+  function handleHeroDowned(g, medSec, drainSanctuary) {
+    if (!g || !RUN) return;
+    if (RUN.captureMode && window.DMP_CAP) {
+      RUN.capRespawnTimer = window.DMP_CAP.HERO_RESPAWN_SEC;
+      RUN.capPlayerScore = Math.max(0, RUN.capPlayerScore - window.DMP_CAP.HERO_KO_PENALTY_PTS);
+      g.meditateTimer = window.DMP_CAP.HERO_RESPAWN_SEC;
+      showToast(`⏳ ${g.def.name} respawning at West Gate (${window.DMP_CAP.HERO_RESPAWN_SEC}s · -${window.DMP_CAP.HERO_KO_PENALTY_PTS} pts)!`);
+    } else {
+      g.meditateTimer = medSec || 3.5;
+      if (drainSanctuary) {
+        RUN.hp = Math.max(1, RUN.hp - Math.round(RUN.maxHp * 0.12));
+        showToast(`🧘 ${g.def.name} meditating (${g.meditateTimer}s)! Sanctuary trembled!`);
+      } else {
+        showToast(`🧘 ${g.def.name} is resting & meditating (${g.meditateTimer}s)...`);
+      }
+    }
+  }
+
   function castKindnessPulse() {
     if (!RUN || paused || RUN.ended || RUN.pulseCd > 0) return;
     AudioFX.pulse();
     AudioFX.beamFan();
     RUN.pulseCd = RUN.pulseMaxCd;
     RUN.statuePulse = 1.0;
-    RUN.rings.push({ x: STATUE_POS.x, y: STATUE_POS.y - 30, r: 20, maxR: 480, color: '#FBBF24', t: 0, dur: 0.55 });
-    spawnDustPuff(STATUE_POS.x, STATUE_POS.y - 8, 8, '#FEF3C7', 38, 1.25);
+    const origin = (RUN.captureMode && RUN.squad[0]) ? { x: RUN.squad[0].x, y: RUN.squad[0].y } : STATUE_POS;
+    RUN.rings.push({ x: origin.x, y: origin.y - 30, r: 20, maxR: 480, color: '#FBBF24', t: 0, dur: 0.55 });
+    spawnDustPuff(origin.x, origin.y - 8, 8, '#FEF3C7', 38, 1.25);
     const baseDmg = 36 + RUN.lvl * 10 + SAVE.statue.powerRank * 8;
     let beamCount = 0;
     RUN.demons.forEach(d => {
       if (d.hp > 0) {
         if (beamCount < 10) {
           RUN.beams.push({
-            x1: STATUE_POS.x, y1: STATUE_POS.y - 68,
+            x1: origin.x, y1: origin.y - (RUN.captureMode ? 24 : 68),
             x2: d.x, y2: d.y - 20,
             color: '#FDE047', glow: '#F59E0B', t: 0, dur: 0.34, width: 7
           });
@@ -3175,7 +3280,7 @@
         }
         d.slowTimer = Math.max(d.slowTimer, 1.5);
         d.slowFactor = Math.min(d.slowFactor, 0.65);
-        const dx = d.x - STATUE_POS.x, dy = d.y - STATUE_POS.y;
+        const dx = d.x - origin.x, dy = d.y - origin.y;
         const dist = Math.hypot(dx, dy) || 1;
         purifyDemon(d, baseDmg, true, dx / dist, dy / dist);
       }
@@ -3256,7 +3361,25 @@
     const sid = RUN.stage.id;
     let earnedStars = 0;
     let unlockedNextRealm = null;
-    if (RUN.mode === 'story') {
+    const isCaptureEnd = !!(RUN.captureMode && window.DMP_CAP);
+    const capRes = isCaptureEnd
+      ? window.DMP_CAP.evaluateDominationResult(RUN.capPlayerScore, RUN.capEnemyScore, (RUN.capShrines || []).filter(s => s.owner === 'player').length)
+      : null;
+    if (isCaptureEnd) {
+      victory = capRes.victory;
+      earnedStars = capRes.stars;
+      SAVE.bestCaptureScore = Math.max(SAVE.bestCaptureScore || 0, Math.round(RUN.capPlayerScore || 0));
+      if (!SAVE.stars) SAVE.stars = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+      const wasNextUnlocked = sid < STAGES.length ? isStageUnlocked(sid + 1) : true;
+      if (victory) {
+        recordWaveMilestone(12);
+        SAVE.stars[sid] = Math.max(SAVE.stars[sid] || 0, earnedStars);
+        if (!wasNextUnlocked && sid < STAGES.length) {
+          unlockedNextRealm = STAGES[sid];
+          SAVE.selectedStage = unlockedNextRealm.id;
+        }
+      }
+    } else if (RUN.mode === 'story') {
       const storyMax = RUN.maxWaves || 12;
       const wasNextUnlocked = sid < STAGES.length ? isStageUnlocked(sid + 1) : true;
       if (victory) {
@@ -3278,7 +3401,7 @@
     persistSave();
     syncCurrencies();
 
-    const starStripHtml = victory && RUN.mode === 'story'
+    const starStripHtml = victory && (RUN.mode === 'story' || isCaptureEnd)
       ? `<div style="font-size:24px; letter-spacing:4px; margin:6px 0 4px; color:#F59E0B; text-shadow:0 2px 0 #141418;">${[1,2,3].map(n => n <= earnedStars ? '★' : '<span style="color:#CBD5E1;">★</span>').join('')}</div>`
       : '';
     const unlockBannerHtml = unlockedNextRealm
@@ -3297,20 +3420,34 @@
       });
     }
 
-    openModal(
-      victory ? '🌟 Realm Purified!' : '🌸 Sanctuary Rest Needed',
-      `<div style="text-align:center;">
-        <div style="font-size:15px; font-weight:900; color:${victory ? '#15803D' : '#D97706'};">
-          ${victory ? `Realm ${RUN.stage.id} Cleared — ${RUN.stage.name}!` : `Reached Wave ${RUN.wave} / ${RUN.mode === 'endless' ? '∞' : RUN.maxWaves}`}
-        </div>
-        ${starStripHtml}
-        ${unlockBannerHtml}
-        <div style="margin:10px 0; display:grid; grid-template-columns:repeat(2,1fr); gap:6px; font-size:12px;">
+    const capHeldCnt = isCaptureEnd ? (RUN.capShrines || []).filter(s => s.owner === 'player').length : 0;
+    const summaryGridHtml = isCaptureEnd
+      ? `<div style="margin:10px 0; display:grid; grid-template-columns:repeat(2,1fr); gap:6px; font-size:12px;">
+          <div class="comic-box" style="padding:6px; background:#FEF3C7; color:#92400E;">🏯 Sanctuary: <strong>${Math.round(RUN.capPlayerScore)}</strong></div>
+          <div class="comic-box" style="padding:6px; background:#FFE4E6; color:#9F1239;">☠ Shadow: <strong>${Math.round(RUN.capEnemyScore)}</strong></div>
+          <div class="comic-box" style="padding:6px;">✦ Shrines Held: <strong>${capHeldCnt} / 5</strong></div>
+          <div class="comic-box" style="padding:6px;">⚔️ Raids Broken: <strong>${RUN.capRaidsBroken || 0}</strong></div>
+        </div>`
+      : `<div style="margin:10px 0; display:grid; grid-template-columns:repeat(2,1fr); gap:6px; font-size:12px;">
           <div class="comic-box" style="padding:6px;">✨ Freed: <strong>${RUN.purified}</strong></div>
           <div class="comic-box" style="padding:6px; background:#FEF3C7; color:#92400E;">⚔️ Peak Threat: <strong>x${(RUN.peakThreat || 1).toFixed(2)}</strong></div>
           <div class="comic-box" style="padding:6px;">🪙 Gold: <strong>+${RUN.goldEarned}</strong> &nbsp;💎 <strong>+${RUN.gemsEarned}</strong></div>
           <div class="comic-box" style="padding:6px;">🪷 Lotus: <strong>+${RUN.lotusEarned}</strong></div>
+        </div>`;
+
+    openModal(
+      isCaptureEnd
+        ? (victory ? '🏆 Courtyard Dominated!' : '🌑 Shadow Held the Courtyard')
+        : (victory ? '🌟 Realm Purified!' : '🌸 Sanctuary Rest Needed'),
+      `<div style="text-align:center;">
+        <div style="font-size:15px; font-weight:900; color:${victory ? '#15803D' : '#D97706'};">
+          ${isCaptureEnd
+            ? (victory ? `Sanctuary Wins ${Math.round(RUN.capPlayerScore)} – ${Math.round(RUN.capEnemyScore)}!` : `Shadow Leads ${Math.round(RUN.capEnemyScore)} – ${Math.round(RUN.capPlayerScore)}`)
+            : (victory ? `Realm ${RUN.stage.id} Cleared — ${RUN.stage.name}!` : `Reached Wave ${RUN.wave} / ${RUN.mode === 'endless' ? '∞' : RUN.maxWaves}`)}
         </div>
+        ${starStripHtml}
+        ${unlockBannerHtml}
+        ${summaryGridHtml}
         ${(() => {
           const h0 = RUN.squad[0];
           if (!h0) return '';
@@ -3376,10 +3513,15 @@
     RUN = null;
     paused = false;
     document.body.classList.remove('in-battle');
+    setArenaOrientation(false);
     document.body.dataset.state = 'sanctuary';
     closeTdBuildBar();
     const hudDew = document.getElementById('hud-td-dew');
     if (hudDew) hudDew.style.display = 'none';
+    const capDom = document.getElementById('cap-dom-bar');
+    if (capDom) capDom.style.display = 'none';
+    const capAlert = document.getElementById('cap-raid-alert');
+    if (capAlert) capAlert.style.display = 'none';
     closeModal();
     releaseJoystick();
     Object.keys(KEYS).forEach(k => { KEYS[k] = false; });
@@ -3955,9 +4097,7 @@
           RUN.screenShake = Math.max(RUN.screenShake, 5);
           RUN.floats.push({ x: g.x, y: g.y - 54, vy: -40, text: `-${o.dmg} HP`, color: '#FB7185', t: 0, dur: 0.85, big: false });
           if (g.hp <= 0) {
-            g.meditateTimer = 3.5;
-            RUN.hp = Math.max(1, RUN.hp - Math.round(RUN.maxHp * 0.12));
-            showToast(`🧘 ${g.def.name} meditating (3.5s)! Sanctuary trembled!`);
+            handleHeroDowned(g, 3.5, true);
           }
           hit = true; break;
         }
@@ -4756,6 +4896,7 @@
     if (RUN.demons.length > 0 && RUN.squad.length > 0) {
       const activeBoss = RUN.demons.find(d => d.hp > 0 && d.isBoss);
       const targetHero = RUN.squad[RUN.controlledSlot] || RUN.squad[0];
+      const abHz = getArenaBounds();
       if (activeBoss && targetHero && targetHero.meditateTimer <= 0) {
         RUN.bossPatternCd -= sdt;
         if (RUN.bossPatternCd <= 0 && (RUN.hazards || []).length < 4) {
@@ -4768,15 +4909,15 @@
               const ang = (Math.PI * 2 * k) / 3 + RUN.time;
               RUN.hazards.push({
                 x: Math.max(58, Math.min(LOG_W - 58, activeBoss.x + Math.cos(ang) * 95)),
-                y: Math.max(195, Math.min(STATUE_POS.y - 40, activeBoss.y + Math.sin(ang) * 75)),
+                y: Math.max(abHz.minY + 18, Math.min(abHz.maxY - 16, activeBoss.y + Math.sin(ang) * 75)),
                 r: 62, t: 0, dur: 1.05, dmg: 44
               });
             }
           } else if (activeBoss.patIdx === 1) {
             // Pattern 2: Triple-Lane Barrage with Safe Corridors
-            [115, 270, 425].forEach((lx, idx) => {
+            [LOG_W * 0.21, LOG_W * 0.5, LOG_W * 0.79].forEach((lx, idx) => {
               RUN.hazards.push({
-                x: lx, y: Math.max(220, Math.min(STATUE_POS.y - 45, targetHero.y + (idx - 1) * 28)),
+                x: lx, y: Math.max(abHz.minY + 24, Math.min(abHz.maxY - 20, targetHero.y + (idx - 1) * 28)),
                 r: 58, t: -idx * 0.16, dur: 1.15, dmg: 42
               });
             });
@@ -4796,10 +4937,10 @@
           } else if (activeBoss.patIdx === 3) {
             // Pattern 4 (v7.2): Safe-Pocket Lantern Cross (+ cross leaving wide diagonal corners to Stand-Still Focus!)
             const cx = Math.max(120, Math.min(LOG_W - 120, targetHero.x));
-            const cy = Math.max(290, Math.min(STATUE_POS.y - 110, targetHero.y));
+            const cy = Math.max(abHz.minY + 56, Math.min(abHz.maxY - 66, targetHero.y));
             [
               { x: cx - 108, y: cy }, { x: cx + 108, y: cy },
-              { x: cx, y: Math.max(240, cy - 92) }, { x: cx, y: Math.min(STATUE_POS.y - 44, cy + 92) }
+              { x: cx, y: Math.max(abHz.minY + 28, cy - 92) }, { x: cx, y: Math.min(abHz.maxY - 18, cy + 92) }
             ].forEach((pt, idx) => {
               RUN.hazards.push({ x: Math.max(54, Math.min(LOG_W - 54, pt.x)), y: pt.y, r: 54, t: -idx * 0.08, dur: 1.18, dmg: 38 });
             });
@@ -4807,7 +4948,7 @@
           } else {
             // Pattern 5 (v7.2): Hollow Jade Ring Wave (safe inside center OR outside outer edge — or Dash through!)
             const rx = Math.max(110, Math.min(LOG_W - 110, targetHero.x));
-            const ry = Math.max(280, Math.min(STATUE_POS.y - 90, targetHero.y));
+            const ry = Math.max(abHz.minY + 48, Math.min(abHz.maxY - 56, targetHero.y));
             RUN.hazards.push({ kind: 'ring_wave', x: rx, y: ry, r: 146, innerR: 78, t: 0, dur: 1.15, dmg: 40 });
             if (RUN.floats.length < 36) RUN.floats.push({ x: activeBoss.x, y: activeBoss.y - 68, vy: -30, text: '🌊 STEP INSIDE OR DASH!', color: '#2DD4BF', t: 0, dur: 1.15, big: true });
           }
@@ -4819,7 +4960,7 @@
           if (targetHero && targetHero.meditateTimer <= 0) {
             RUN.hazards.push({
               x: Math.max(60, Math.min(LOG_W - 60, targetHero.x + (Math.random() - 0.5) * 44)),
-              y: Math.max(200, Math.min(STATUE_POS.y - 36, targetHero.y + (Math.random() - 0.5) * 34)),
+              y: Math.max(abHz.minY + 20, Math.min(abHz.maxY - 12, targetHero.y + (Math.random() - 0.5) * 34)),
               r: 54, t: 0, dur: 1.15, dmg: 32
             });
           }
@@ -4840,8 +4981,7 @@
             g.invuln = 0.55;
             RUN.floats.push({ x: g.x, y: g.y - 54, vy: -40, text: `-${hz.dmg} HP`, color: '#FB7185', t: 0, dur: 0.85, big: false });
             if (g.hp <= 0) {
-              g.meditateTimer = 5.0;
-              showToast(`🧘 ${g.def.name} is resting & meditating (5s)...`);
+              handleHeroDowned(g, 5.0, false);
             }
           }
         });
@@ -5158,11 +5298,14 @@
 
       // DUO COMMAND MOVEMENT: Controlled Hero (WASD / Arrows / Tap-Drag) vs Auto AI Partner (Zero sine-wave jitter)
       const isPlayer = (g.slotIdx === RUN.controlledSlot);
-      if (isPlayer && RUN.dashTimer > 0) {
+      const ab = getArenaBounds();
+      if (RUN.captureMode && isPlayer && RUN.capRespawnTimer > 0) {
+        g.speed = 0;
+      } else if (isPlayer && RUN.dashTimer > 0) {
         RUN.dashTimer = Math.max(0, RUN.dashTimer - sdt);
         RUN.afterimageCd = Math.max(0, (RUN.afterimageCd || 0) - sdt);
-        g.x = Math.max(46, Math.min(LOG_W - 46, g.x + RUN.dashVx * sdt));
-        g.y = Math.max(175, Math.min(STATUE_POS.y - 24, g.y + RUN.dashVy * sdt));
+        g.x = Math.max(ab.minX, Math.min(ab.maxX, g.x + RUN.dashVx * sdt));
+        g.y = Math.max(ab.minY, Math.min(ab.maxY, g.y + RUN.dashVy * sdt));
         g.speed = 560;
         g.walkPhase += sdt * 22;
         if (Math.abs(RUN.dashVx) > 10) g.facing = RUN.dashVx > 0 ? 1 : -1;
@@ -5197,13 +5340,14 @@
         if (JOY.dragging && (Math.abs(JOY.dx) > 0.05 || Math.abs(JOY.dy) > 0.05)) {
           kx = JOY.dx; ky = JOY.dy;
         }
-        const moveSpd = Math.max(185, g.def.moveSpd * 1.45) * (RUN.frenzyTimer > 0 ? 1.30 : 1.0);
+        const shrineSpdBoost = (RUN.captureMode && (RUN.capShrines || []).some(s => s.perk === 'speed' && s.owner === 'player')) ? 1.18 : 1.0;
+        const moveSpd = Math.max(185, g.def.moveSpd * 1.45) * (RUN.frenzyTimer > 0 ? 1.30 : 1.0) * shrineSpdBoost;
         if (kx !== 0 || ky !== 0) {
           RUN.moveTarget = null;
           const kl = Math.hypot(kx, ky) || 1;
           const step = moveSpd * sdt;
-          g.x = Math.max(46, Math.min(LOG_W - 46, g.x + (kx / kl) * step));
-          g.y = Math.max(175, Math.min(STATUE_POS.y - 24, g.y + (ky / kl) * step));
+          g.x = Math.max(ab.minX, Math.min(ab.maxX, g.x + (kx / kl) * step));
+          g.y = Math.max(ab.minY, Math.min(ab.maxY, g.y + (ky / kl) * step));
           g.speed = moveSpd;
           g.walkPhase += sdt * 13.5;
           if (kx !== 0) g.facing = kx > 0 ? 1 : -1;
@@ -5213,8 +5357,8 @@
           const distMove = Math.hypot(dx, dy);
           if (distMove > 6) {
             const step = Math.min(distMove, moveSpd * sdt);
-            g.x += (dx / distMove) * step;
-            g.y += (dy / distMove) * step;
+            g.x = Math.max(ab.minX, Math.min(ab.maxX, g.x + (dx / distMove) * step));
+            g.y = Math.max(ab.minY, Math.min(ab.maxY, g.y + (dy / distMove) * step));
             g.speed = step / Math.max(0.001, sdt);
             g.walkPhase += sdt * 13.5;
             if (Math.abs(dx) > 1.5) g.facing = dx >= 0 ? 1 : -1;
@@ -5229,13 +5373,12 @@
       } else {
         // AUTO AI PARTNER: Intercepts nearest demon (melee) or holds clean protective flank (ranged)
         let tx = g.homeX, ty = g.homeY;
-        if (target && g.def.role === 'melee' && target.y > 90) {
+        if (target && g.def.role === 'melee' && target.y > 55) {
           tx = target.x + (g.x < target.x ? -24 : 24);
-          ty = Math.min(STATUE_POS.y - 45, Math.max(165, target.y + 18));
+          ty = Math.min(ab.maxY, Math.max(ab.minY, target.y + 18));
         } else if (target && g.def.role === 'ranged' && bestD > g.range * 0.92) {
-          // Smoothly step into firing range, then plant firmly (zero sine-wave shuffling!)
-          tx = Math.max(70, Math.min(LOG_W - 70, target.x * 0.45 + STATUE_POS.x * 0.55));
-          ty = Math.max(250, Math.min(STATUE_POS.y - 80, target.y + g.range * 0.68));
+          tx = Math.max(ab.minX + 16, Math.min(ab.maxX - 16, target.x * 0.45 + (RUN.captureMode ? LOG_W * 0.5 : STATUE_POS.x) * 0.55));
+          ty = Math.max(ab.minY + 16, Math.min(ab.maxY - 20, target.y + g.range * 0.52));
         }
         const dx = tx - g.x, dy = ty - g.y;
         const distMove = Math.hypot(dx, dy);
@@ -5630,13 +5773,14 @@
           const rx = d.chargeTx - d.x, ry = d.chargeTy - d.y;
           const rd = Math.hypot(rx, ry) || 1;
           const rushSpd = isCinder ? 375 : 310;
+          const abRush = getArenaBounds();
           d.x = Math.max(26, Math.min(LOG_W - 26, d.x + (rx / rd) * rushSpd * sdt));
-          d.y = Math.max(20, Math.min(STATUE_POS.y - 24, d.y + (ry / rd) * rushSpd * sdt));
+          d.y = Math.max(20, Math.min(abRush.maxY, d.y + (ry / rd) * rushSpd * sdt));
           if (heroT.invuln <= 0 && Math.hypot(heroT.x - d.x, heroT.y - d.y) < 24) {
             const rushDmg = isCinder ? 30 : 26;
             heroT.hp = Math.max(0, heroT.hp - rushDmg); heroT.invuln = 0.65; RUN.screenShake = 7;
             RUN.floats.push({ x: heroT.x, y: heroT.y - 54, vy: -40, text: `-${rushDmg} HP`, color: '#FB7185', t: 0, dur: 0.8, big: false });
-            if (heroT.hp <= 0) { heroT.meditateTimer = 3.5; RUN.hp = Math.max(1, RUN.hp - Math.round(RUN.maxHp * 0.12)); }
+            if (heroT.hp <= 0) { handleHeroDowned(heroT, 3.5, true); }
             d.chargeState = 'idle'; d.chargeTimer = isCinder ? 2.7 : 3.2;
           } else if (d.chargeTimer <= 0) {
             d.chargeState = 'idle'; d.chargeTimer = isCinder ? 2.9 : 3.4; d.staggerTimer = 1.5;
@@ -5664,9 +5808,7 @@
         RUN.screenShake = Math.max(RUN.screenShake, 5);
         RUN.floats.push({ x: heroT.x, y: heroT.y - 54, vy: -40, text: `-${cDmg} HP`, color: '#FB7185', t: 0, dur: 0.75, big: false });
         if (heroT.hp <= 0) {
-          heroT.meditateTimer = 3.5;
-          RUN.hp = Math.max(1, RUN.hp - Math.round(RUN.maxHp * 0.12));
-          showToast(`🧘 ${heroT.def.name} meditating (3.5s)!`);
+          handleHeroDowned(heroT, 3.5, true);
         }
       }
       // Contact Pressure vs Roaming Pets
@@ -5677,6 +5819,36 @@
             break;
           }
         }
+      }
+      // Movement: Realm 3 Widescreen Tower Capture — Boss Commanders & Raiders march to capture Shrines A-E!
+      if (RUN.captureMode && window.DMP_CAP && RUN.capShrines && RUN.capShrines.length > 0) {
+        let tgt = RUN.capShrines.find(s => s.id === d.raidTargetId);
+        if (!tgt || tgt.owner === 'enemy') {
+          tgt = window.DMP_CAP.selectRaidTarget(RUN.capShrines, { x: d.x, y: d.y });
+          if (tgt) d.raidTargetId = tgt.id;
+        }
+        if (tgt) {
+          const heroNear = heroT && heroT.meditateTimer <= 0 && Math.hypot(heroT.x - tgt.x, heroT.y - tgt.y) <= tgt.radius + 36 && Math.hypot(heroT.x - d.x, heroT.y - d.y) < 130;
+          const aimX = (!d.isBoss && heroNear) ? heroT.x : tgt.x;
+          const aimY = (!d.isBoss && heroNear) ? heroT.y : tgt.y;
+          const rdx = aimX - d.x, rdy = aimY - d.y;
+          const rdist = Math.hypot(rdx, rdy) || 1;
+          const holdDist = d.isBoss ? 18 : 26;
+          if (rdist > holdDist) {
+            const sp = d.spd * d.slowFactor * (d.isBoss ? 1.15 : 1.05) * sdt;
+            d.x = Math.max(40, Math.min(LOG_W - 40, d.x + (rdx / rdist) * sp + sepX * sdt * 0.5));
+            d.y = Math.max(46, Math.min(LOG_H - 42, d.y + (rdy / rdist) * sp + sepY * sdt * 0.5));
+            if (Math.abs(rdx) > 0.2) d.facing = rdx >= 0 ? 1 : -1;
+            if ((d.archetype === 'golem' || d.isBoss) && d.stompCd !== undefined) {
+              d.stompCd -= sdt;
+              if (d.stompCd <= 0) {
+                spawnDustPuff(d.x, d.y + 2, 2, '#E5E7EB', 16, 0.85);
+                d.stompCd = 0.65;
+              }
+            }
+          }
+        }
+        continue;
       }
       // Movement: Realm 2 Tower Defense follows the winding S-curve moonlight trail!
       if (RUN.tdMode && window.DMP_TD && RUN.tdPath && RUN.tdPath.length > 1) {
@@ -5865,6 +6037,178 @@
       if (f.t >= f.dur) RUN.floats.splice(i, 1);
     }
 
+    // Realm 3 Widescreen 16:9 Tower Capture ("Shrine Domination") Match Simulation
+    if (RUN.captureMode && window.DMP_CAP && RUN.waveActive) {
+      const cap = window.DMP_CAP;
+      RUN.capTimeLeft = Math.max(0, RUN.capTimeLeft - sdt);
+      if (RUN.capAlertTimer > 0) RUN.capAlertTimer = Math.max(0, RUN.capAlertTimer - sdt);
+
+      // 5s Hero Respawn at West Sanctuary Gate
+      const leadCap = RUN.squad[RUN.controlledSlot] || RUN.squad[0];
+      if (RUN.capRespawnTimer > 0 && leadCap) {
+        RUN.capRespawnTimer = Math.max(0, RUN.capRespawnTimer - sdt);
+        leadCap.meditateTimer = RUN.capRespawnTimer;
+        if (RUN.capRespawnTimer <= 0) {
+          leadCap.x = cap.PLAYER_SPAWN.x;
+          leadCap.y = cap.PLAYER_SPAWN.y;
+          leadCap.hp = leadCap.maxHp;
+          leadCap.mp = Math.min(leadCap.maxMp, leadCap.mp + 45);
+          leadCap.invuln = 2.0;
+          RUN.rings.push({ x: leadCap.x, y: leadCap.y, r: 12, maxR: 72, color: '#FDE047', t: 0, dur: 0.4 });
+          showToast(`✨ ${leadCap.def.name} returned to battle!`);
+        }
+      }
+
+      // Boss Commander Raid Spawner (previously defeated bosses lead coordinated recapture squads!)
+      RUN.capRaidCd -= sdt;
+      const liveBossCount = RUN.demons.filter(d => d.isBoss && d.hp > 0).length;
+      if (RUN.capRaidCd <= 0 && liveBossCount < 2 && RUN.demons.length < 20) {
+        const roster = RUN.capBossRoster && RUN.capBossRoster.length > 0 ? RUN.capBossRoster : cap.buildBossCommanderRoster({});
+        const cmd = roster[RUN.capRaidIdx % roster.length];
+        RUN.capRaidIdx++;
+        const gate = cap.RAID_GATES[(RUN.capRaidIdx - 1) % cap.RAID_GATES.length];
+        const target = cap.selectRaidTarget(RUN.capShrines, gate);
+        const elapsedRatio = 1 - (RUN.capTimeLeft / cap.MATCH_DURATION_SEC);
+        const scaleHp = 1 + elapsedRatio * 0.45;
+        if (target) {
+          const bossIdxBefore = RUN.demons.length;
+          spawnDemon({ type: cmd.type, x: gate.x, y: gate.y, hpMult: cmd.hpMult * scaleHp, spdMult: 1.15, isBoss: true });
+          const bossObj = RUN.demons[bossIdxBefore];
+          if (bossObj) {
+            bossObj.raidTargetId = target.id;
+            bossObj.commanderTitle = cmd.title;
+            bossObj.returningRival = cmd.returningRival;
+          }
+          const escorts = ['boar', 'gremlin', 'bat'];
+          for (let e = 0; e < cmd.escortCount; e++) {
+            const eIdx = RUN.demons.length;
+            spawnDemon({
+              type: escorts[e % escorts.length],
+              x: Math.max(54, Math.min(LOG_W - 54, gate.x + (Math.random() - 0.5) * 44)),
+              y: Math.max(54, Math.min(LOG_H - 54, gate.y + (Math.random() - 0.5) * 44)),
+              hpMult: 0.85 * scaleHp,
+              spdMult: 1.12,
+              isElite: e === 0,
+            });
+            if (RUN.demons[eIdx]) RUN.demons[eIdx].raidTargetId = target.id;
+          }
+          RUN.capAlertText = `${cmd.title}: ${cmd.name} raiding Shrine ${target.id} (${target.name})!`;
+          RUN.capAlertTimer = 7.5;
+          AudioFX.pulse();
+          showToast(`⚔️ ${RUN.capAlertText}`);
+        }
+        RUN.capRaidCd = RUN.capTimeLeft < 60 ? 21 : 30;
+      }
+
+      // Light Scout Skirmishers between Boss Raids
+      RUN.capSkirmishCd -= sdt;
+      if (RUN.capSkirmishCd <= 0 && RUN.demons.length < 14) {
+        const gate = cap.RAID_GATES[Math.floor(Math.random() * cap.RAID_GATES.length)];
+        const target = cap.selectRaidTarget(RUN.capShrines, gate);
+        if (target) {
+          const scoutPool = ['gremlin', 'bat', 'boar'];
+          for (let s = 0; s < 3; s++) {
+            const sIdx = RUN.demons.length;
+            spawnDemon({
+              type: scoutPool[s % scoutPool.length],
+              x: Math.max(54, Math.min(LOG_W - 54, gate.x + (Math.random() - 0.5) * 38)),
+              y: Math.max(54, Math.min(LOG_H - 54, gate.y + (Math.random() - 0.5) * 38)),
+              hpMult: 0.65,
+              spdMult: 1.08,
+            });
+            if (RUN.demons[sIdx]) RUN.demons[sIdx].raidTargetId = target.id;
+          }
+        }
+        RUN.capSkirmishCd = RUN.capTimeLeft < 60 ? 9.5 : 13.5;
+      }
+
+      // Step all 5 Shrines (15s Capture Rings, Contested Lock, Perks & Chime Defense Bolts)
+      const heroAlive = leadCap && leadCap.meditateTimer <= 0 && RUN.capRespawnTimer <= 0;
+      for (const s of RUN.capShrines) {
+        if (s.pulse > 0) s.pulse = Math.max(0, s.pulse - sdt * 1.8);
+        const playerPresent = !!(heroAlive && Math.hypot(leadCap.x - s.x, leadCap.y - s.y) <= s.radius);
+        let enemyCount = 0;
+        let bossPresent = false;
+        for (const d of RUN.demons) {
+          if (d.hp > 0 && Math.hypot(d.x - s.x, d.y - s.y) <= s.radius) {
+            enemyCount++;
+            if (d.isBoss) bossPresent = true;
+          }
+        }
+        const prevStep = s.lastChimeStep || 0;
+        const step = cap.stepShrineCapture(s, { playerPresent, enemyCount, bossPresent }, sdt);
+        if (step.state === 'capturing_player') {
+          const chimeStep = Math.floor(s.progress * 5);
+          if (chimeStep > prevStep && chimeStep < 5) {
+            s.lastChimeStep = chimeStep;
+            AudioFX.xpPickup();
+          }
+        }
+        if (step.flippedTo === 'player') {
+          AudioFX.waveClear();
+          RUN.capPlayerScore += 15;
+          RUN.rings.push({ x: s.x, y: s.y, r: 16, maxR: s.radius * 1.45, color: '#FDE047', t: 0, dur: 0.48 });
+          spawnSparkles(s.x, s.y - 16, 10, '#FDE047');
+          spawnComicPop(s.x, s.y - 30, `SHRINE ${s.id} CAPTURED!`, '#FDE047', 1.18, true);
+          RUN.xp += 28;
+          checkLevelUp();
+        } else if (step.flippedTo === 'enemy') {
+          AudioFX.statueHit();
+          RUN.rings.push({ x: s.x, y: s.y, r: 16, maxR: s.radius * 1.35, color: '#FB7185', t: 0, dur: 0.48 });
+          spawnComicPop(s.x, s.y - 30, `SHRINE ${s.id} LOST!`, '#FB7185', 1.12, true);
+          showToast(`☠ Shadow captured Shrine ${s.id} (${s.name})!`);
+        }
+
+        // Owned Shrine Perks & Chime Defense Bolts
+        if (s.owner === 'player') {
+          if (s.perk === 'heal' && heroAlive && Math.hypot(leadCap.x - s.x, leadCap.y - s.y) <= 145) {
+            leadCap.hp = Math.min(leadCap.maxHp, leadCap.hp + 9 * sdt);
+          } else if (s.perk === 'mp' && heroAlive) {
+            leadCap.mp = Math.min(leadCap.maxMp, leadCap.mp + 2.8 * sdt);
+          } else if (s.perk === 'bolts') {
+            s.fireCd -= sdt;
+            if (s.fireCd <= 0) {
+              let bestD = null, bestDist = 215;
+              for (const d of RUN.demons) {
+                if (d.hp <= 0) continue;
+                const dd = Math.hypot(d.x - s.x, d.y - s.y);
+                if (dd < bestDist) { bestDist = dd; bestD = d; }
+              }
+              if (bestD) {
+                s.fireCd = s.id === 'C' ? 0.78 : 1.05;
+                const bdx = bestD.x - s.x, bdy = (bestD.y - 16) - (s.y - 26);
+                const bl = Math.hypot(bdx, bdy) || 1;
+                RUN.projs.push({
+                  x: s.x, y: s.y - 26,
+                  vx: (bdx / bl) * 430, vy: (bdy / bl) * 430,
+                  pow: s.id === 'C' ? 42 : 30,
+                  color: '#FDE047', r: 6.5, pierce: 0, slow: 0.12, knockback: 5,
+                  owner: leadCap, hitSet: new Set(), life: 1.0,
+                });
+              } else {
+                s.fireCd = 0.25;
+              }
+            }
+          }
+        }
+      }
+
+      // Tick Domination Scores (+1/s per Flank, +2/s for Grand Shrine C)
+      const scoreTick = cap.tickDominationScores(RUN.capShrines, sdt);
+      RUN.capPlayerScore += scoreTick.playerDelta;
+      RUN.capEnemyScore += scoreTick.enemyDelta;
+      RUN.capPlayerRate = scoreTick.playerRate;
+      RUN.capEnemyRate = scoreTick.enemyRate;
+
+      // Match Clock Finished -> Evaluate Domination Winner!
+      if (RUN.capTimeLeft <= 0) {
+        const res = cap.evaluateDominationResult(RUN.capPlayerScore, RUN.capEnemyScore, scoreTick.playerTowers);
+        endRun(res.victory);
+        return;
+      }
+      return;
+    }
+
     // v5.0 Wave-clear 1.35s celebration beat + recovery burst
     if (RUN.waveClearDelay > 0) {
       RUN.waveClearDelay -= sdt;
@@ -5904,8 +6248,20 @@
     ctx.clearRect(0, 0, LOG_W, LOG_H);
     const mapKey = RUN ? RUN.stage.map : STAGES[SAVE.selectedStage - 1].map;
     const mapIm = IMGS[mapKey];
-    if (mapIm && mapIm.complete) {
-      ctx.drawImage(mapIm, 0, 0, LOG_W, LOG_H);
+    if (mapIm && mapIm.complete && mapIm.naturalWidth > 0) {
+      const cacheKey = `${mapKey}:${LOG_W}x${LOG_H}`;
+      if (!renderCanvas._bgCache || renderCanvas._bgCacheKey !== cacheKey) {
+        const bgCv = document.createElement('canvas');
+        bgCv.width = LOG_W;
+        bgCv.height = LOG_H;
+        const bctx = bgCv.getContext('2d');
+        bctx.imageSmoothingEnabled = true;
+        bctx.imageSmoothingQuality = 'high';
+        bctx.drawImage(mapIm, 0, 0, LOG_W, LOG_H);
+        renderCanvas._bgCache = bgCv;
+        renderCanvas._bgCacheKey = cacheKey;
+      }
+      ctx.drawImage(renderCanvas._bgCache, 0, 0, LOG_W, LOG_H);
     } else {
       ctx.fillStyle = '#6E7F5E'; ctx.fillRect(0, 0, LOG_W, LOG_H);
     }
@@ -5914,7 +6270,7 @@
     const tAtm = RUN ? RUN.time : (performance.now() * 0.001);
     const atmScale = getPerfPreset().particleScale || 1;
     ctx.save();
-    const stOv = getStageOverlayCanvas(stId);
+    const stOv = (RUN && RUN.captureMode) ? null : getStageOverlayCanvas(stId);
     if (stOv) ctx.drawImage(stOv, 0, 0, LOG_W, LOG_H);
     if (stId === 2) {
       const ffCnt = Math.max(4, Math.round(10 * atmScale));
@@ -5928,10 +6284,10 @@
         ctx.beginPath(); ctx.arc(fx, fy, 2.6, 0, Math.PI * 2); ctx.fill();
       }
     } else if (stId === 3) {
-      const petCnt = Math.max(5, Math.round(12 * atmScale));
+      const petCnt = Math.max(5, Math.round(10 * atmScale));
       for (let i = 0; i < petCnt; i++) {
-        const px = ((i * 53 + tAtm * 28 + Math.sin(tAtm * 1.4 + i) * 24) % (LOG_W + 40)) - 20;
-        const py = 180 + ((i * 61 + tAtm * 22) % 620);
+        const px = ((i * 89 + tAtm * 24 + Math.sin(tAtm * 1.4 + i) * 24) % (LOG_W + 40)) - 20;
+        const py = 50 + ((i * 61 + tAtm * 18) % Math.max(220, LOG_H - 90));
         const rot = tAtm * 1.8 + i * 0.9;
         ctx.save();
         ctx.translate(px, py); ctx.rotate(rot);
@@ -5979,6 +6335,124 @@
       const tNow = performance.now() * 0.055;
       ctx.translate(Math.sin(tNow * 1.7) * mag, Math.cos(tNow * 2.3) * mag);
     }
+    // Realm 3 Widescreen 16:9 Tower Capture: 5 Capturable Shrines (A-E) + 15s Radial Rings + Boss Raid Vectors
+    if (RUN.captureMode && RUN.capShrines && RUN.capShrines.length > 0) {
+      // Subtle Raid March Vector from any live Boss Commander to its targeted Shrine
+      for (const d of RUN.demons) {
+        if (!d.isBoss || d.hp <= 0 || !d.raidTargetId) continue;
+        const tgt = RUN.capShrines.find(s => s.id === d.raidTargetId);
+        if (!tgt) continue;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(244, 63, 94, 0.58)';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(tgt.x, tgt.y); ctx.stroke();
+        ctx.restore();
+      }
+
+      for (const s of RUN.capShrines) {
+        const isGrand = s.id === 'C';
+        const isContested = s.state === 'contested';
+        const fillTint = isContested
+          ? 'rgba(245, 158, 11, 0.24)'
+          : s.owner === 'player'
+            ? 'rgba(246, 201, 94, 0.22)'
+            : s.owner === 'enemy'
+              ? 'rgba(225, 29, 72, 0.24)'
+              : 'rgba(148, 163, 184, 0.16)';
+        const ringColor = isContested
+          ? '#F59E0B'
+          : s.owner === 'player'
+            ? '#F6C95E'
+            : s.owner === 'enemy'
+              ? '#FB7185'
+              : '#CBD5E1';
+
+        ctx.save();
+        // Capture Zone Plaza Ring (76px / 84px for Grand Shrine C)
+        ctx.fillStyle = fillTint;
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#141418'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = ringColor; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2); ctx.stroke();
+
+        // 15-Second Radial Progress Arc
+        if (s.progress > 0.005) {
+          const arcColor = s.state === 'contested'
+            ? '#F59E0B'
+            : s.challenger === 'player'
+              ? '#34D399'
+              : '#F43F5E';
+          const startA = -Math.PI / 2;
+          const endA = startA + Math.PI * 2 * s.progress;
+          ctx.strokeStyle = '#141418'; ctx.lineWidth = 9.5; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.arc(s.x, s.y, s.radius - 6, startA, endA); ctx.stroke();
+          ctx.strokeStyle = arcColor; ctx.lineWidth = 5.5;
+          ctx.beginPath(); ctx.arc(s.x, s.y, s.radius - 6, startA, endA); ctx.stroke();
+        }
+
+        // Comic-Ink Central Shrine Pedestal & Banner Flag
+        const pScale = (isGrand ? 1.18 : 0.96) + (s.pulse || 0) * 0.14;
+        ctx.translate(s.x, s.y);
+        ctx.scale(pScale, pScale);
+        ctx.fillStyle = s.owner === 'player' ? '#FEF08A' : s.owner === 'enemy' ? '#FDA4AF' : '#E2E8F0';
+        ctx.strokeStyle = '#141418'; ctx.lineWidth = 2.4; ctx.lineJoin = 'round';
+        ctx.beginPath(); ctx.ellipse(0, 4, 22, 13, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = s.owner === 'player' ? '#D97706' : s.owner === 'enemy' ? '#9F1239' : '#475569';
+        ctx.fillRect(-7, -26, 14, 26); ctx.strokeRect(-7, -26, 14, 26);
+        // Pagoda Roof
+        ctx.fillStyle = s.owner === 'player' ? '#F6C95E' : s.owner === 'enemy' ? '#E11D48' : '#64748B';
+        ctx.beginPath(); ctx.moveTo(-20, -24); ctx.lineTo(0, -38); ctx.lineTo(20, -24); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Crisp Shrine Letter Crest + Semantic Owner Symbol (never color-only!)
+        const sym = s.owner === 'player' ? '✦' : s.owner === 'enemy' ? '☠' : '○';
+        ctx.font = '800 13px "Baloo 2", "Fredoka", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#141418'; ctx.lineWidth = 3.5;
+        ctx.fillStyle = '#FFFFFF';
+        const crestTxt = `${sym} ${s.id}`;
+        ctx.strokeText(crestTxt, 0, -44);
+        ctx.fillText(crestTxt, 0, -44);
+
+        // Live Capture Countdown or Status Tag
+        let subTxt = isGrand ? '2x PTS' : s.perkLabel;
+        let subCol = '#FEF08A';
+        if (s.state === 'contested') {
+          subTxt = 'CONTESTED!';
+          subCol = '#FBBF24';
+        } else if (s.state === 'capturing_player') {
+          subTxt = `CAPTURING ${Math.ceil(s.remainingSec)}s`;
+          subCol = '#6EE7B7';
+        } else if (s.state === 'capturing_enemy') {
+          subTxt = `RAID ${Math.ceil(s.remainingSec)}s`;
+          subCol = '#FDA4AF';
+        } else if (s.owner === 'neutral') {
+          subTxt = '15s CAPTURE';
+          subCol = '#E2E8F0';
+        }
+        ctx.font = '800 10.5px "Fredoka", "Baloo 2", sans-serif';
+        ctx.strokeStyle = '#141418'; ctx.lineWidth = 3;
+        ctx.fillStyle = subCol;
+        ctx.strokeText(subTxt, 0, 26);
+        ctx.fillText(subTxt, 0, 26);
+        ctx.restore();
+      }
+
+      // Hero Respawn Indicator over West Gate if downed
+      if (RUN.capRespawnTimer > 0 && window.DMP_CAP) {
+        const sp = window.DMP_CAP.PLAYER_SPAWN;
+        ctx.save();
+        ctx.font = '800 15px "Baloo 2", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#141418'; ctx.lineWidth = 4;
+        ctx.fillStyle = '#FDE047';
+        const rTxt = `Respawning ${Math.ceil(RUN.capRespawnTimer)}s`;
+        ctx.strokeText(rTxt, sp.x, sp.y - 34);
+        ctx.fillText(rTxt, sp.x, sp.y - 34);
+        ctx.restore();
+      }
+    }
+
     // Realm 2 Moonlight Tower Defense: Pre-baked Winding Moonlit S-Curve Road (0.05ms blit!) + 6 Stone Lantern Pads + Built Towers
     if (RUN.tdMode && RUN.tdPath && RUN.tdPath.length > 1) {
       if (!renderCanvas._tdRoadCv) {
@@ -6790,24 +7264,26 @@
       ctx.restore();
     });
 
-    // Draw Sanctuary Statue Rear with breathing golden aura, pulse & gentle drain shake
-    const stIm = IMGS.sanctuary_statue_rear;
-    const stBreath = 1 + Math.sin(RUN.time * 2.4) * 0.018 + RUN.statuePulse * 0.14;
-    const stShakeX = RUN.statueShake > 0 ? Math.sin(RUN.time * 55) * 4 * RUN.statueShake : 0;
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.24 + Math.sin(RUN.time * 2.4) * 0.07 + RUN.statuePulse * 0.35;
-    ctx.drawImage(getGlowSprite('#FEF08A'), STATUE_POS.x - 74, STATUE_POS.y - 119, 148, 148);
-    ctx.restore();
-
-    ctx.fillStyle = 'rgba(15,22,18,0.34)';
-    ctx.beginPath(); ctx.ellipse(STATUE_POS.x + stShakeX, STATUE_POS.y + 4, 34 * stBreath, 10, 0, 0, Math.PI * 2); ctx.fill();
-    if (stIm && stIm.complete) {
+    // Draw Sanctuary Statue Rear with breathing golden aura, pulse & gentle drain shake (Portrait Modes Only)
+    if (!RUN.captureMode) {
+      const stIm = IMGS.sanctuary_statue_rear;
+      const stBreath = 1 + Math.sin(RUN.time * 2.4) * 0.018 + RUN.statuePulse * 0.14;
+      const stShakeX = RUN.statueShake > 0 ? Math.sin(RUN.time * 55) * 4 * RUN.statueShake : 0;
       ctx.save();
-      ctx.translate(STATUE_POS.x + stShakeX, STATUE_POS.y + 10);
-      ctx.scale(stBreath, 2 - stBreath > 0.85 ? stBreath : 1);
-      ctx.drawImage(stIm, -46, -92, 92, 92);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.24 + Math.sin(RUN.time * 2.4) * 0.07 + RUN.statuePulse * 0.35;
+      ctx.drawImage(getGlowSprite('#FEF08A'), STATUE_POS.x - 74, STATUE_POS.y - 119, 148, 148);
       ctx.restore();
+
+      ctx.fillStyle = 'rgba(15,22,18,0.34)';
+      ctx.beginPath(); ctx.ellipse(STATUE_POS.x + stShakeX, STATUE_POS.y + 4, 34 * stBreath, 10, 0, 0, Math.PI * 2); ctx.fill();
+      if (stIm && stIm.complete) {
+        ctx.save();
+        ctx.translate(STATUE_POS.x + stShakeX, STATUE_POS.y + 10);
+        ctx.scale(stBreath, 2 - stBreath > 0.85 ? stBreath : 1);
+        ctx.drawImage(stIm, -46, -92, 92, 92);
+        ctx.restore();
+      }
     }
 
     // Y-sorted render list for Guardians & Demons (clean depth overlap)
@@ -8234,6 +8710,42 @@
         dewHud.style.display = 'none';
       }
     }
+    const capDomBar = document.getElementById('cap-dom-bar');
+    const capAlertEl = document.getElementById('cap-raid-alert');
+    if (capDomBar) {
+      if (RUN.captureMode && window.DMP_CAP) {
+        capDomBar.style.display = 'flex';
+        const pEl = document.getElementById('cap-score-player');
+        const eEl = document.getElementById('cap-score-enemy');
+        const prEl = document.getElementById('cap-rate-player');
+        const erEl = document.getElementById('cap-rate-enemy');
+        const clkEl = document.getElementById('cap-match-clock');
+        if (pEl) pEl.textContent = String(Math.round(RUN.capPlayerScore || 0));
+        if (eEl) eEl.textContent = String(Math.round(RUN.capEnemyScore || 0));
+        if (prEl) prEl.textContent = `+${RUN.capPlayerRate || 0}/s`;
+        if (erEl) erEl.textContent = `+${RUN.capEnemyRate || 0}/s`;
+        if (clkEl) {
+          clkEl.textContent = window.DMP_CAP.formatMatchClock(RUN.capTimeLeft);
+          clkEl.classList.toggle('urgent', (RUN.capTimeLeft || 0) <= 60);
+        }
+        (RUN.capShrines || []).forEach(s => {
+          const node = capDomBar.querySelector(`[data-shrine-hud="${s.id}"]`);
+          if (!node) return;
+          node.className = `cap-node ${s.id === 'C' ? 'grand ' : ''}${s.state === 'contested' ? 'contested' : s.owner}${s.underAttack ? ' under-attack' : ''}`;
+        });
+        if (capAlertEl) {
+          if (RUN.capAlertTimer > 0 && RUN.capAlertText) {
+            capAlertEl.style.display = 'block';
+            capAlertEl.textContent = RUN.capAlertText;
+          } else {
+            capAlertEl.style.display = 'none';
+          }
+        }
+      } else {
+        capDomBar.style.display = 'none';
+        if (capAlertEl) capAlertEl.style.display = 'none';
+      }
+    }
     if (el.threatPill) {
       const dir = calcPowerDirector();
       if (RUN.wave >= 2 || RUN.mode === 'bossrush') {
@@ -8350,7 +8862,10 @@
       }
     }
     const wbEl = document.getElementById('wave-banner-toast');
-    if (wbEl && RUN.wave > 0 && !paused && !RUN.ended && syncBattleHUD._lastBannerWave !== RUN.wave) {
+    if (wbEl && RUN.captureMode) {
+      wbEl.classList.remove('show');
+      wbEl.setAttribute('aria-hidden', 'true');
+    } else if (wbEl && RUN.wave > 0 && !paused && !RUN.ended && syncBattleHUD._lastBannerWave !== RUN.wave) {
       syncBattleHUD._lastBannerWave = RUN.wave;
       const isBossWave = RUN.demons.some(d => d.isBoss || d.boss) || RUN.wave % 5 === 0 || RUN.mode === 'bossrush';
       const hasTwist = !!(RUN.activeTwist && !RUN.activeTwist.completed);
@@ -8550,7 +9065,7 @@
       const staticKey = !RUN
         ? `home:${SAVE.selectedStage}`
         : (paused || RUN.ended)
-          ? `p:${RUN.wave}:${RUN.purified}:${RUN.squad.length}:${Math.round(RUN.hp)}:${Math.round(RUN.fever)}:${RUN.tdSelectedPad}:${(RUN.tdTowers || []).length}:${RUN.tdDew}`
+          ? `p:${RUN.wave}:${RUN.purified}:${RUN.squad.length}:${Math.round(RUN.hp)}:${Math.round(RUN.fever)}:${RUN.tdSelectedPad}:${(RUN.tdTowers || []).length}:${RUN.tdDew}:${Math.round(RUN.capTimeLeft || 0)}:${Math.round(RUN.capPlayerScore || 0)}`
           : '';
       if (staticKey && loop._lastStaticKey === staticKey) return;
       loop._lastStaticKey = staticKey;
@@ -8608,9 +9123,20 @@
     });
     const bestEl = document.getElementById('stage-card-best');
     if (bestEl) {
-      if (SAVE.selectedMode === 'bossrush') bestEl.textContent = `Boss Rush Best · ${SAVE.bestBossRush || 0} / 10 (2× Rewards)`;
-      else if (SAVE.selectedMode === 'endless') bestEl.textContent = `Endless Best Wave · ${SAVE.bestEndless || 0}`;
-      else bestEl.textContent = `Best Wave · ${Math.min(12, SAVE.bestWave[SAVE.selectedStage] || 0)} / 12 · ${(SAVE.stars && SAVE.stars[SAVE.selectedStage]) || 0} / 3 ★`;
+      const selSt = STAGES.find(s => s.id === SAVE.selectedStage) || STAGES[0];
+      const selStars = (SAVE.stars && SAVE.stars[SAVE.selectedStage]) || 0;
+      if (selSt && selSt.gameplayMode === 'tower_capture') {
+        const bestCap = SAVE.bestCaptureScore || 0;
+        bestEl.textContent = bestCap > 0
+          ? `Best Domination · ${bestCap} pts · ${selStars} / 3 ★`
+          : `5:00 Domination Match · ${selStars} / 3 ★`;
+      } else if (SAVE.selectedMode === 'bossrush') {
+        bestEl.textContent = `Boss Rush Best · ${SAVE.bestBossRush || 0} / 10 (2× Rewards)`;
+      } else if (SAVE.selectedMode === 'endless') {
+        bestEl.textContent = `Endless Best Wave · ${SAVE.bestEndless || 0}`;
+      } else {
+        bestEl.textContent = `Best Wave · ${Math.min(12, SAVE.bestWave[SAVE.selectedStage] || 0)} / 12 · ${selStars} / 3 ★`;
+      }
     }
   }
   document.querySelectorAll('.mode-pill-btn').forEach(b => {
@@ -9130,9 +9656,10 @@
   function releaseJoystick(e) {
     if (e && typeof e.pointerId === 'number' && JOY.pointerId !== null && e.pointerId !== JOY.pointerId) return;
     if (JOY.active && !JOY.dragging && RUN && !paused && !RUN.ended) {
+      const abTap = getArenaBounds();
       RUN.moveTarget = {
-        x: Math.max(46, Math.min(LOG_W - 46, JOY.ox)),
-        y: Math.max(175, Math.min(STATUE_POS.y - 24, JOY.oy)),
+        x: Math.max(abTap.minX, Math.min(abTap.maxX, JOY.ox)),
+        y: Math.max(abTap.minY, Math.min(abTap.maxY, JOY.oy)),
       };
       RUN.rings.push({ x: RUN.moveTarget.x, y: RUN.moveTarget.y, r: 6, maxR: 30, color: '#FACC15', t: 0, dur: 0.24 });
     }
@@ -9224,6 +9751,13 @@
       return;
     }
     KEYS[e.code] = true;
+    if (e.key) {
+      const kl = e.key.toLowerCase();
+      if (kl === 'w') KEYS['KeyW'] = true;
+      else if (kl === 'a') KEYS['KeyA'] = true;
+      else if (kl === 's') KEYS['KeyS'] = true;
+      else if (kl === 'd') KEYS['KeyD'] = true;
+    }
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
     if (e.code === 'Space' || e.code === 'Escape') togglePause();
     if (e.key === '1' || e.key === 'e' || e.key === 'E') castHeroActionSkill(1);
@@ -9232,7 +9766,16 @@
     if (e.key === 'f' || e.key === 'F') triggerGoldenFever();
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') triggerDash();
   });
-  window.addEventListener('keyup', e => { KEYS[e.code] = false; });
+  window.addEventListener('keyup', e => {
+    KEYS[e.code] = false;
+    if (e.key) {
+      const kl = e.key.toLowerCase();
+      if (kl === 'w') KEYS['KeyW'] = false;
+      else if (kl === 'a') KEYS['KeyA'] = false;
+      else if (kl === 's') KEYS['KeyS'] = false;
+      else if (kl === 'd') KEYS['KeyD'] = false;
+    }
+  });
 
   // Boot
   window.onload = () => {

@@ -302,12 +302,12 @@
 
   /**
    * Determine whether a World Map Realm (1..5) is unlocked.
-   * Realms 1 (Action Swarm) & 2 (Lantern Tower Defense) are open from the start;
-   * Realms 3..5 unlock when Realm N-1 reaches Wave 12 or >= 1 Star.
+   * Realms 1 (Action Swarm), 2 (Lantern Tower Defense) & 3 (16:9 Tower Capture) are open from the start;
+   * Realms 4..5 unlock when Realm N-1 reaches Wave 12 or >= 1 Star.
    */
   function isRealmUnlocked(realmId, bestWaveMap, starsMap) {
     const id = Math.max(1, Math.floor(Number(realmId) || 1));
-    if (id <= 2) return true;
+    if (id <= 3) return true;
     const prevId = id - 1;
     const prevBest = (bestWaveMap && Number(bestWaveMap[prevId])) || 0;
     const prevStars = (starsMap && Number(starsMap[prevId])) || 0;

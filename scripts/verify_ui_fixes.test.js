@@ -111,5 +111,16 @@ test('Realm 2: Moonlight Grove Lantern Tower Defense mode is wired end-to-end', 
   assert.ok(js.includes("gameplayMode: 'tower_defense'") && js.includes('function buildTowerOnPad') && js.includes('window.DMP_TD.advanceAlongPath'), 'Realm 2 Tower Defense loop & builder must be wired in js/game.js');
 });
 
+test('Realm 3: Lotus Courtyard 16:9 Widescreen Tower Capture mode is wired end-to-end', () => {
+  for (const id of ['cap-dom-bar', 'cap-score-player', 'cap-rate-player', 'cap-shrine-strip', 'cap-match-clock', 'cap-score-enemy', 'cap-rate-enemy', 'cap-raid-alert']) {
+    assert.ok(html.includes(`id="${id}"`), `Missing Tower Capture DOM id: ${id}`);
+  }
+  assert.ok(html.includes('js/tower_capture.js'), 'index.html must load js/tower_capture.js');
+  assert.ok(css.includes('body.landscape-battle') && css.includes('.cap-dom-bar') && css.includes('.cap-raid-alert'), 'CSS must style 16:9 widescreen landscape-battle and Domination HUD');
+  assert.ok(js.includes("gameplayMode: 'tower_capture'") && js.includes('function setArenaOrientation') && js.includes('stepShrineCapture('), 'Realm 3 Tower Capture orientation & capture loop must be wired in js/game.js');
+  assert.ok(js.includes('map_stage3_lotus_landscape'), 'Realm 3 widescreen Lotus Courtyard map must be registered in ASSETS_DATA');
+});
+
+
 
 
