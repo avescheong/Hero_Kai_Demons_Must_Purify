@@ -121,7 +121,9 @@ test('Draft Curator honors the player 1st skill for Rank-Ups and caps early AUTO
 test('Battlefield Twists fire on even non-boss waves, launch Spirit Egg on Wave 2, and never repeat back-to-back', () => {
   assert.equal(pacing.pickWaveTwist({ wave: 1, mode: 'story' }), null, 'Wave 1 stays calm with no twist');
   assert.equal(pacing.pickWaveTwist({ wave: 3, mode: 'story' }), null, 'Odd wave has no twist');
-  assert.equal(pacing.pickWaveTwist({ wave: 10, mode: 'story' }), null, 'Major Boss wave 10 skips twist');
+  assert.equal(pacing.pickWaveTwist({ wave: 6, mode: 'story' }), null, 'Mid-Boss wave 6 skips twist');
+  assert.equal(pacing.pickWaveTwist({ wave: 12, mode: 'story' }), null, 'Final Boss wave 12 skips twist');
+  assert.ok(pacing.pickWaveTwist({ wave: 10, mode: 'story', lastTwistId: 'spirit_egg' }), 'Even non-boss wave 10 triggers twist');
 
   const t2 = pacing.pickWaveTwist({ wave: 2, mode: 'story', lastTwistId: null });
   assert.ok(t2 && t2.id === 'spirit_egg', 'Wave 2 launches Fragile Spirit Egg protection event');
@@ -202,3 +204,56 @@ test('VFX coalescing merges overlapping Fire Walls & Nature Vines instead of sta
   assert.equal(r3.merged, false);
   assert.equal(list.length, 2);
 });
+
+test('12-Wave Swarm Plan spawns clustered snappy packs and W6/W12 bosses cleanly', () => {
+  assert.equal(pacing.STORY_MAX_WAVES, 12);
+  assert.deepEqual(pacing.STORY_CHEST_WAVES, [4, 8, 12]);
+  assert.equal(pacing.PARTNER_UNLOCK_WAVE, 5);
+
+  const stage1 = { id: 1, pool: ['boar', 'imp'], swarmType: 'bramble', midBoss: 'golem', finalBoss: 'grumble', biomeTraitId: 'morning_dew' };
+  const w1 = pacing.buildWaveSpawnPlan({ wave: 1, mode: 'story', stage: stage1 });
+  assert.ok(w1.swarmTotal >= 4, 'Wave 1 injects an approachable opening Swarm Pack');
+  assert.equal(w1.isBossWave, false);
+  assert.ok(w1.queue.some(e => e.isSwarm && e.type === 'bramble' && e.hpMult < 0.6), 'Swarmers use native swarmType and snappy low HP');
+
+  const w6 = pacing.buildWaveSpawnPlan({ wave: 6, mode: 'story', stage: stage1 });
+  assert.equal(w6.isBossWave, true, 'Wave 6 spawns the Mid-Boss');
+  assert.equal(w6.queue[0].type, 'golem');
+
+  const w12 = pacing.buildWaveSpawnPlan({ wave: 12, mode: 'story', stage: stage1 });
+  assert.equal(w12.isBossWave, true, 'Wave 12 spawns the Final Boss');
+  assert.equal(w12.queue[0].type, 'grumble');
+
+  // Harvest Gust biome boosts swarm density
+  const stage4 = { id: 4, pool: ['cinder_boar', 'sproutling'], swarmType: 'sproutling', midBoss: 'golem', finalBoss: 'grumble', biomeTraitId: 'harvest_gust' };
+  const w9Normal = pacing.buildWaveSpawnPlan({ wave: 9, mode: 'story', stage: stage1 });
+  const w9Autumn = pacing.buildWaveSpawnPlan({ wave: 9, mode: 'story', stage: stage4 });
+  assert.ok(w9Autumn.swarmTotal > w9Normal.swarmTotal, 'Realm 4 Harvest Gust boosts swarm density');
+});
+
+test('Chain-Purify caps hop depth at 3, decays damage smoothly, and respects Sacred Echo & Fever boosts', () => {
+  const h0 = pacing.computeChainPurifySpec({ hop: 0, killPower: 80, isSwarm: true, biomeTraitId: null, feverActive: false });
+  const h1 = pacing.computeChainPurifySpec({ hop: 1, killPower: 80, isSwarm: true, biomeTraitId: null, feverActive: false });
+  const h2 = pacing.computeChainPurifySpec({ hop: 2, killPower: 80, isSwarm: true, biomeTraitId: null, feverActive: false });
+  const h3 = pacing.computeChainPurifySpec({ hop: 3, killPower: 80, isSwarm: true, biomeTraitId: null, feverActive: false });
+
+  assert.equal(h0.canChain, true);
+  assert.ok(h0.damage > h1.damage && h1.damage > h2.damage, 'Chain damage decays per hop');
+  assert.equal(h3.canChain, false, 'Chain-Purify stops cleanly at maxHops = 3');
+
+  const echoSpec = pacing.computeChainPurifySpec({ hop: 0, killPower: 80, isSwarm: true, biomeTraitId: 'sacred_echo', feverActive: true });
+  assert.ok(echoSpec.radius > h0.radius + 20, 'Sacred Echo + Fever expands Chain-Purify blast radius');
+});
+
+test('World Map Star Ratings and Realm Unlocks evaluate accurately', () => {
+  assert.equal(pacing.evaluateStageStars(11, 12, 1.0), 0, 'Incomplete run earns 0 stars');
+  assert.equal(pacing.evaluateStageStars(12, 12, 0.92), 3, '>=85% HP earns 3 stars');
+  assert.equal(pacing.evaluateStageStars(12, 12, 0.70), 2, '60-84% HP earns 2 stars');
+  assert.equal(pacing.evaluateStageStars(12, 12, 0.35), 1, '<60% HP clear earns 1 star');
+
+  assert.equal(pacing.isRealmUnlocked(1, { 1: 0 }, { 1: 0 }), true, 'Realm 1 is always unlocked');
+  assert.equal(pacing.isRealmUnlocked(2, { 1: 11 }, { 1: 0 }), false, 'Realm 2 stays locked until Realm 1 Wave 12');
+  assert.equal(pacing.isRealmUnlocked(2, { 1: 12 }, { 1: 0 }), true, 'Realm 2 unlocks when Realm 1 reaches Wave 12');
+  assert.equal(pacing.isRealmUnlocked(3, { 1: 12, 2: 0 }, { 1: 3, 2: 1 }), true, 'Realm 3 unlocks when Realm 2 has >=1 star');
+});
+

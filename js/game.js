@@ -8,6 +8,9 @@
   "map_stage1_meadow": "assets/map_stage1_meadow.webp",
   "map_stage2_moonlight_grove": "assets/map_stage2_moonlight_grove.webp",
   "map_stage3_lotus_courtyard": "assets/map_stage3_lotus_courtyard.webp",
+  "map_stage4_amber_shrine": "assets/map_stage4_amber_shrine.jpg",
+  "map_stage5_frost_peak": "assets/map_stage5_frost_peak.jpg",
+  "world_map_sanctuary": "assets/world_map_sanctuary.jpg",
   "sanctuary_statue_rear": "assets/sanctuary_statue_rear.webp",
   "boss_stone_pedestal": "assets/boss_stone_pedestal.webp",
   "fx_purify_bloom_sheet": "assets/fx_purify_bloom_sheet.webp",
@@ -133,7 +136,7 @@
   const STAGE_OVERLAY_CACHE = {};
   function getStageOverlayCanvas(stId) {
     if (STAGE_OVERLAY_CACHE[stId]) return STAGE_OVERLAY_CACHE[stId];
-    if (stId !== 2 && stId !== 3) return null;
+    if (stId < 2 || stId > 5) return null;
     const c = document.createElement('canvas');
     c.width = 540; c.height = 960;
     const gctx = c.getContext('2d');
@@ -156,6 +159,20 @@
       gctx.beginPath(); gctx.ellipse(270, 515, 148, 86, 0, 0, Math.PI * 2); gctx.stroke();
       gctx.strokeStyle = 'rgba(251, 191, 36, 0.16)'; gctx.lineWidth = 1.5;
       gctx.beginPath(); gctx.ellipse(270, 515, 112, 65, 0, 0, Math.PI * 2); gctx.stroke();
+    } else if (stId === 4) {
+      const autGrad = gctx.createLinearGradient(0, 0, 0, 960);
+      autGrad.addColorStop(0, 'rgba(194, 65, 12, 0.16)');
+      autGrad.addColorStop(0.5, 'rgba(251, 146, 60, 0.08)');
+      autGrad.addColorStop(1, 'rgba(124, 45, 18, 0.20)');
+      gctx.fillStyle = autGrad;
+      gctx.fillRect(0, 0, 540, 960);
+    } else if (stId === 5) {
+      const frGrad = gctx.createLinearGradient(0, 0, 0, 960);
+      frGrad.addColorStop(0, 'rgba(14, 116, 144, 0.20)');
+      frGrad.addColorStop(0.45, 'rgba(56, 189, 248, 0.08)');
+      frGrad.addColorStop(1, 'rgba(15, 23, 42, 0.22)');
+      gctx.fillStyle = frGrad;
+      gctx.fillRect(0, 0, 540, 960);
     }
     STAGE_OVERLAY_CACHE[stId] = c;
     return c;
@@ -539,21 +556,81 @@
     }
   ];
 
-  // ===== 6 DEMON -> KINDNESS SPIRIT PAIRS =====
+  // ===== 13 DEMON -> KINDNESS SPIRIT PAIRS (6 CLASSIC + 7 BIOME-NATIVE ARCHETYPES) =====
   const DEMON_DEFS = {
-    boar:    { name: 'Grump Boar',          spiritName: 'Blossom Piglet', sprite: 'grump_boar',          spirit: 'blossom_piglet_spirit', hp: 120,  spd: 48, size: 46, xp: 8,  gold: 6,  boss: false },
-    imp:     { name: 'Sulk Imp',            spiritName: 'Joy Imp',        sprite: 'sulk_imp',            spirit: 'joy_imp_spirit',        hp: 95,   spd: 62, size: 44, xp: 8,  gold: 6,  boss: false },
-    bat:     { name: 'Moody Bat',           spiritName: 'Flutter Bat',    sprite: 'moody_bat',           spirit: 'flutter_bat_spirit',    hp: 105,  spd: 68, size: 48, xp: 9,  gold: 7,  boss: false },
-    golem:   { name: 'Gloom Golem',         spiritName: 'Crystal Lotus',  sprite: 'gloom_golem',         spirit: 'moss_crystal_spirit',   hp: 360,  spd: 33, size: 64, xp: 20, gold: 16, boss: false },
-    grumble: { name: 'Lord Grumble',        spiritName: 'King Chuckle',   sprite: 'lord_grumble',        spirit: 'king_chuckle_spirit',   hp: 1550, spd: 28, size: 86, xp: 75, gold: 80, boss: true },
-    empress: { name: 'Empress Shadow-Sigh', spiritName: 'Empress Dawn',   sprite: 'empress_shadow_sigh', spirit: 'empress_dawn_spirit',   hp: 2450, spd: 30, size: 88, xp: 110, gold: 120, boss: true },
+    boar:        { name: 'Grump Boar',          spiritName: 'Blossom Piglet', sprite: 'grump_boar',          spirit: 'blossom_piglet_spirit', hp: 118,  spd: 50, size: 46, xp: 8,   gold: 6,   boss: false, behavior: 'charger' },
+    imp:         { name: 'Sulk Imp',            spiritName: 'Joy Imp',        sprite: 'sulk_imp',            spirit: 'joy_imp_spirit',        hp: 90,   spd: 64, size: 44, xp: 8,   gold: 6,   boss: false, behavior: 'chaser' },
+    bat:         { name: 'Moody Bat',           spiritName: 'Flutter Bat',    sprite: 'moody_bat',           spirit: 'flutter_bat_spirit',    hp: 100,  spd: 68, size: 48, xp: 9,   gold: 7,   boss: false, behavior: 'ranged' },
+    golem:       { name: 'Gloom Golem',         spiritName: 'Crystal Lotus',  sprite: 'gloom_golem',         spirit: 'moss_crystal_spirit',   hp: 340,  spd: 34, size: 64, xp: 20,  gold: 16,  boss: false, behavior: 'tank' },
+    grumble:     { name: 'Lord Grumble',        spiritName: 'King Chuckle',   sprite: 'lord_grumble',        spirit: 'king_chuckle_spirit',   hp: 1480, spd: 28, size: 86, xp: 75,  gold: 80,  boss: true,  behavior: 'boss' },
+    empress:     { name: 'Empress Shadow-Sigh', spiritName: 'Empress Dawn',   sprite: 'empress_shadow_sigh', spirit: 'empress_dawn_spirit',   hp: 2250, spd: 30, size: 88, xp: 110, gold: 120, boss: true,  behavior: 'boss' },
+    // Biome-Native Procedural Comic-Ink Archetypes
+    bramble:     { name: 'Bramble Puff',        spiritName: 'Meadow Puff',    sprite: null, proc: 'bramble',     spirit: 'joy_imp_spirit',        hp: 62,   spd: 72, size: 34, xp: 4,   gold: 4,   boss: false, behavior: 'swarm',    accent: '#84CC16' },
+    moth:        { name: 'Glow-Moth',           spiritName: 'Moon Flutter',   sprite: null, proc: 'moth',        spirit: 'flutter_bat_spirit',    hp: 70,   spd: 76, size: 36, xp: 5,   gold: 5,   boss: false, behavior: 'flanker',  accent: '#38BDF8' },
+    gremlin:     { name: 'Lantern Gremlin',     spiritName: 'Spark Sprite',   sprite: null, proc: 'gremlin',     spirit: 'joy_imp_spirit',        hp: 84,   spd: 82, size: 38, xp: 6,   gold: 8,   boss: false, behavior: 'sprinter', accent: '#FBBF24' },
+    cinder_boar: { name: 'Cinder Boar',         spiritName: 'Ember Piglet',   sprite: null, proc: 'cinder_boar', spirit: 'blossom_piglet_spirit', hp: 148,  spd: 58, size: 48, xp: 11,  gold: 9,   boss: false, behavior: 'charger',  accent: '#F97316' },
+    sproutling:  { name: 'Acorn Sproutling',    spiritName: 'Maple Seed',     sprite: null, proc: 'sproutling',  spirit: 'moss_crystal_spirit',   hp: 96,   spd: 62, size: 42, xp: 7,   gold: 7,   boss: false, behavior: 'splitter', accent: '#F59E0B' },
+    mini_sprout: { name: 'Mini-Sprout',         spiritName: 'Dew Bud',        sprite: null, proc: 'mini_sprout', spirit: 'joy_imp_spirit',        hp: 36,   spd: 80, size: 28, xp: 3,   gold: 3,   boss: false, behavior: 'swarm',    accent: '#FDE047' },
+    frost_wisp:  { name: 'Frost Wisp',          spiritName: 'Aurora Wisp',    sprite: null, proc: 'frost_wisp',  spirit: 'flutter_bat_spirit',    hp: 82,   spd: 74, size: 36, xp: 6,   gold: 6,   boss: false, behavior: 'orbiter',  accent: '#67E8F9' },
   };
 
-  // ===== 3 STAGES (30 WAVES EACH) =====
+  // ===== 5 BIOME REALMS ON THE ILLUSTRATED WORLD MAP (12 WAVES EACH) =====
   const STAGES = [
-    { id: 1, name: 'Sunlit Meadow',     map: 'map_stage1_meadow',          boss: 'grumble', scale: 1.0,  pool: ['boar', 'imp', 'bat', 'golem'], midBoss: 'golem',   finalBoss: 'grumble' },
-    { id: 2, name: 'Moonlight Grove',   map: 'map_stage2_moonlight_grove', boss: 'golem',   scale: 1.45, pool: ['imp', 'bat', 'boar', 'golem'], midBoss: 'grumble', finalBoss: 'empress' },
-    { id: 3, name: 'Lotus Courtyard',   map: 'map_stage3_lotus_courtyard', boss: 'empress', scale: 1.95, pool: ['bat', 'golem', 'imp', 'boar'], midBoss: 'grumble', finalBoss: 'empress' },
+    {
+      id: 1, name: 'Sunlit Meadow', shortName: 'Meadow',
+      map: 'map_stage1_meadow', mapCoords: { x: 27, y: 79 },
+      boss: 'grumble', scale: 1.0,
+      swarmType: 'bramble',
+      pool: ['boar', 'imp', 'bramble', 'golem'],
+      midBoss: 'golem', finalBoss: 'grumble',
+      biomeTraitId: 'morning_dew',
+      biomeTrait: 'Morning Dew · +12% MP Regen',
+      nativeLabel: 'Swarm: Bramble Puff · Grump Boar · Sulk Imp',
+    },
+    {
+      id: 2, name: 'Moonlight Grove', shortName: 'Grove',
+      map: 'map_stage2_moonlight_grove', mapCoords: { x: 74, y: 76 },
+      boss: 'empress', scale: 1.32,
+      swarmType: 'moth',
+      pool: ['bat', 'imp', 'moth', 'golem'],
+      midBoss: 'grumble', finalBoss: 'empress',
+      biomeTraitId: 'lunar_breeze',
+      biomeTrait: 'Lunar Breeze · +20% Vacuum Pull Radius',
+      nativeLabel: 'Swarm: Glow-Moth · Moody Bat · Sulk Imp',
+    },
+    {
+      id: 3, name: 'Lotus Courtyard', shortName: 'Lotus',
+      map: 'map_stage3_lotus_courtyard', mapCoords: { x: 59, y: 53 },
+      boss: 'empress', scale: 1.66,
+      swarmType: 'gremlin',
+      pool: ['gremlin', 'bat', 'golem', 'boar'],
+      midBoss: 'grumble', finalBoss: 'empress',
+      biomeTraitId: 'sacred_echo',
+      biomeTrait: 'Sacred Echo · +18% Chain-Purify Blast Radius',
+      nativeLabel: 'Swarm: Lantern Gremlin · Gloom Golem · Moody Bat',
+    },
+    {
+      id: 4, name: 'Amber Autumn Shrine', shortName: 'Shrine',
+      map: 'map_stage4_amber_shrine', mapCoords: { x: 29, y: 34 },
+      boss: 'grumble', scale: 2.04,
+      swarmType: 'sproutling',
+      pool: ['cinder_boar', 'sproutling', 'gremlin', 'golem'],
+      midBoss: 'golem', finalBoss: 'grumble',
+      biomeTraitId: 'harvest_gust',
+      biomeTrait: 'Harvest Gust · +25% Swarm Density & +25% Gold',
+      nativeLabel: 'Swarm: Acorn Splitter · Cinder Boar · Lantern Gremlin',
+    },
+    {
+      id: 5, name: 'Starlight Frost Peak', shortName: 'Frost Peak',
+      map: 'map_stage5_frost_peak', mapCoords: { x: 58, y: 17 },
+      boss: 'empress', scale: 2.45,
+      swarmType: 'frost_wisp',
+      pool: ['frost_wisp', 'golem', 'cinder_boar', 'moth'],
+      midBoss: 'grumble', finalBoss: 'empress',
+      biomeTraitId: 'aurora_surge',
+      biomeTrait: 'Aurora Surge · +25% Golden Fever Charge',
+      nativeLabel: 'Swarm: Frost Wisp · Glacier Golem · Cinder Boar',
+    },
   ];
 
   // ===== PERSISTENT META STATE (try/catch localStorage) =====
@@ -564,8 +641,15 @@
     return {
       gold: 360, gems: 120, lotus: 25,
       selectedStage: 1,
-      bestWave: { 1: 0, 2: 0, 3: 0 },
-      chests: { 1: [false, false, false], 2: [false, false, false], 3: [false, false, false] },
+      bestWave: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+      stars: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+      chests: {
+        1: [false, false, false],
+        2: [false, false, false],
+        3: [false, false, false],
+        4: [false, false, false],
+        5: [false, false, false],
+      },
       heroes,
       jewels: [
         { name: 'Sunbeam Quartz', stat: 'power', val: 8, color: '#FBBF24' },
@@ -593,13 +677,21 @@
       if (!raw) return defaultSave();
       const parsed = JSON.parse(raw);
       const base = defaultSave();
-        const merged = Object.assign({}, base, parsed);
-        ['statue', 'heroes', 'chests', 'bestWave', 'runes', 'codex', 'mastery'].forEach(k => {
-          if (parsed && parsed[k] && typeof parsed[k] === 'object') {
-            merged[k] = Object.assign({}, base[k], parsed[k]);
-          }
-        });
-        return merged;
+      const merged = Object.assign({}, base, parsed);
+      ['statue', 'heroes', 'chests', 'bestWave', 'stars', 'runes', 'codex', 'mastery'].forEach(k => {
+        if (parsed && parsed[k] && typeof parsed[k] === 'object') {
+          merged[k] = Object.assign({}, base[k], parsed[k]);
+        }
+      });
+      // Safe migration: ensure Realms 1-5 have keys & convert legacy >=12 wave clears into stars
+      STAGES.forEach(s => {
+        if (typeof merged.bestWave[s.id] !== 'number') merged.bestWave[s.id] = 0;
+        if (typeof merged.stars[s.id] !== 'number') merged.stars[s.id] = 0;
+        if (!Array.isArray(merged.chests[s.id])) merged.chests[s.id] = [false, false, false];
+        if (merged.bestWave[s.id] >= 12 && merged.stars[s.id] === 0) merged.stars[s.id] = 1;
+      });
+      merged.selectedStage = Math.max(1, Math.min(STAGES.length, Number(merged.selectedStage) || 1));
+      return merged;
     } catch { return defaultSave(); }
   }
   let SAVE = loadSave();
@@ -664,7 +756,7 @@
       if (snap && snap.heroId && snap.wave >= 1) {
         const hDef = GUARDIAN_DEFS.find(h => h.id === snap.heroId);
         bar.style.display = 'flex';
-        rBtn.textContent = `Resume · Stage ${snap.stageId} · Wave ${snap.wave} · ${hDef ? hDef.name : snap.heroId}`;
+        rBtn.textContent = `Resume · Realm ${snap.stageId} · Wave ${snap.wave} · ${hDef ? hDef.name : snap.heroId}`;
       } else {
         bar.style.display = 'none';
       }
@@ -930,7 +1022,8 @@
     document.getElementById('console-logo').src = ASSETS_DATA.logo_demons_must_purify;
     document.getElementById('screen-splash').style.backgroundImage = `url('${ASSETS_DATA.splash_key_art_9x16}')`;
     document.getElementById('home-avatar-img').src = ASSETS_DATA[lead.sprite];
-    document.getElementById('home-pedestal-img').src = ASSETS_DATA.boss_stone_pedestal;
+    const pedImg = document.getElementById('home-pedestal-img');
+    if (pedImg) pedImg.src = ASSETS_DATA.boss_stone_pedestal;
     document.getElementById('statue-tab-img').src = ASSETS_DATA.sanctuary_statue_rear;
     const soloAv = document.getElementById('solo-avatar-img');
     if (soloAv) soloAv.src = ASSETS_DATA[lead.sprite];
@@ -992,32 +1085,122 @@
     if (tab === 'rune') renderRuneTab();
   }
 
+  function isStageUnlocked(stageId) {
+    if (window.DMP_PACING && typeof window.DMP_PACING.isRealmUnlocked === 'function') {
+      return window.DMP_PACING.isRealmUnlocked(stageId, SAVE.bestWave, SAVE.stars);
+    }
+    return stageId <= 1 || (SAVE.bestWave[stageId - 1] || 0) >= 12 || (SAVE.stars && (SAVE.stars[stageId - 1] || 0) >= 1);
+  }
+
+  function renderWorldMap() {
+    const nodesEl = document.getElementById('world-map-nodes');
+    const trailEl = document.getElementById('world-map-trail');
+    const totalStarsEl = document.getElementById('world-map-stars-total');
+    if (!nodesEl) return;
+
+    const totalStars = STAGES.reduce((acc, s) => acc + ((SAVE.stars && SAVE.stars[s.id]) || 0), 0);
+    if (totalStarsEl) totalStarsEl.textContent = `${totalStars} / ${STAGES.length * 3} ★`;
+
+    if (trailEl) {
+      let segs = '';
+      for (let i = 0; i < STAGES.length - 1; i++) {
+        const a = STAGES[i].mapCoords;
+        const b = STAGES[i + 1].mapCoords;
+        const lit = isStageUnlocked(STAGES[i + 1].id);
+        segs += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${lit ? '#FDE047' : 'rgba(255,255,255,0.42)'}" stroke-width="${lit ? '1.3' : '0.9'}" stroke-dasharray="${lit ? 'none' : '2.2 2'}" stroke-linecap="round" opacity="${lit ? '0.92' : '0.72'}"/>`;
+      }
+      trailEl.innerHTML = segs;
+    }
+
+    nodesEl.innerHTML = STAGES.map(s => {
+      const unlocked = isStageUnlocked(s.id);
+      const stars = (SAVE.stars && SAVE.stars[s.id]) || 0;
+      const cleared = stars >= 1 || (SAVE.bestWave[s.id] || 0) >= 12;
+      const selected = SAVE.selectedStage === s.id;
+      const cls = `world-map-node ${unlocked ? 'unlocked' : 'locked'} ${cleared ? 'cleared' : ''} ${selected ? 'selected' : ''}`;
+      const starMarkup = unlocked
+        ? [1, 2, 3].map(n => `<span class="${stars >= n ? 'star-lit' : 'star-empty'}">★</span>`).join('')
+        : '<span class="star-empty">🔒</span>';
+      const crestContent = unlocked
+        ? `${s.id}`
+        : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+      return `<button type="button" class="${cls}" data-realm-id="${s.id}" style="left:${s.mapCoords.x}%; top:${s.mapCoords.y}%;" aria-pressed="${selected ? 'true' : 'false'}" aria-label="Realm ${s.id}: ${s.name}${unlocked ? `, ${stars} of 3 stars` : ', Locked'}">
+        <span class="wm-pin-crest">${crestContent}</span>
+        <span class="wm-pin-stars" aria-hidden="true">${starMarkup}</span>
+        <span class="wm-pin-label">${s.shortName}</span>
+      </button>`;
+    }).join('');
+
+    nodesEl.querySelectorAll('[data-realm-id]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        AudioFX.click();
+        SAVE.selectedStage = Number(btn.dataset.realmId) || 1;
+        persistSave();
+        renderStageCard();
+      });
+    });
+  }
+
   function renderStageCard() {
-    const st = STAGES[SAVE.selectedStage - 1];
-    document.getElementById('screen-home').style.backgroundImage = `linear-gradient(180deg, rgba(14,20,17,0.52), rgba(14,20,17,0.78)), url('${ASSETS_DATA[st.map]}')`;
-    document.getElementById('screen-home').style.backgroundSize = 'cover';
-    document.getElementById('screen-home').style.backgroundPosition = 'center';
-    document.getElementById('home-boss-img').src = ASSETS_DATA[DEMON_DEFS[st.boss].sprite];
-    document.getElementById('stage-card-title').textContent = `Stage ${st.id}`;
+    const st = STAGES[SAVE.selectedStage - 1] || STAGES[0];
+    const unlocked = isStageUnlocked(st.id);
+    const stars = (SAVE.stars && SAVE.stars[st.id]) || 0;
+    const screenHome = document.getElementById('screen-home');
+    if (screenHome && ASSETS_DATA[st.map]) {
+      screenHome.style.backgroundImage = `linear-gradient(180deg, rgba(14,20,17,0.56), rgba(14,20,17,0.82)), url('${ASSETS_DATA[st.map]}')`;
+      screenHome.style.backgroundSize = 'cover';
+      screenHome.style.backgroundPosition = 'center';
+    }
+    const bossImg = document.getElementById('home-boss-img');
+    if (bossImg && DEMON_DEFS[st.boss] && ASSETS_DATA[DEMON_DEFS[st.boss].sprite]) {
+      bossImg.src = ASSETS_DATA[DEMON_DEFS[st.boss].sprite];
+    }
+    document.getElementById('stage-card-title').textContent = `Realm ${st.id}`;
     document.getElementById('stage-card-name').textContent = st.name;
-    const best = SAVE.bestWave[st.id] || 0;
-    document.getElementById('stage-card-best').textContent = best >= 30 ? 'Perfect Clear · 30 / 30' : `Best Wave · ${best} / 30`;
+    const traitEl = document.getElementById('stage-biome-trait');
+    if (traitEl) traitEl.textContent = st.biomeTrait || '';
+    const mobsEl = document.getElementById('stage-native-mobs');
+    if (mobsEl) mobsEl.textContent = st.nativeLabel || '';
+
+    const best = Math.min(12, SAVE.bestWave[st.id] || 0);
+    const bestEl = document.getElementById('stage-card-best');
+    if (bestEl) {
+      bestEl.textContent = best >= 12
+        ? `Realm Cleared · 12 / 12 · ${stars} / 3 ★`
+        : `Best Wave · ${best} / 12 · ${stars} / 3 ★`;
+    }
+    const lockNote = document.getElementById('stage-lock-note');
+    const startBtn = document.getElementById('btn-start-battle');
+    if (lockNote) {
+      if (!unlocked) {
+        lockNote.style.display = 'block';
+        lockNote.textContent = `Locked — Clear Realm ${st.id - 1} (Wave 12) to unlock this biome.`;
+      } else {
+        lockNote.style.display = 'none';
+      }
+    }
+    if (startBtn) {
+      startBtn.disabled = !unlocked;
+      const lbl = startBtn.querySelector('span');
+      if (lbl) lbl.textContent = unlocked ? 'Start Battle' : `Realm ${st.id} Locked`;
+    }
     if (typeof syncModePills === 'function') syncModePills();
 
     const cRow = document.getElementById('stage-chests-row');
     const milestones = [
-      { idx: 0, wave: 10, cls: 'green', icon: 12, label: 'Wave 10' },
-      { idx: 1, wave: 20, cls: 'blue',  icon: 13, label: 'Wave 20' },
-      { idx: 2, wave: 30, cls: 'purple', icon: 14, label: 'Wave 30' },
+      { idx: 0, wave: 4,  cls: 'green',  icon: 12, label: 'W4' },
+      { idx: 1, wave: 8,  cls: 'blue',   icon: 13, label: 'W8' },
+      { idx: 2, wave: 12, cls: 'purple', icon: 14, label: 'W12' },
     ];
     cRow.innerHTML = milestones.map(m => {
-      const done = best >= m.wave;
+      const done = (SAVE.bestWave[st.id] || 0) >= m.wave;
       return `<div class="chest-box ${m.cls} ${done ? 'claimed' : ''}">
-        <div class="skill-icon-circle" style="width:34px; height:34px; ${skillIconBgStyle(m.icon, 34)}"></div>
+        <div class="skill-icon-circle" style="width:24px; height:24px; ${skillIconBgStyle(m.icon, 24)}"></div>
         <span>${m.label}${done ? ' ✓' : ''}</span>
       </div>`;
     }).join('');
-    document.getElementById('btn-blitz').disabled = best < 10;
+    document.getElementById('btn-blitz').disabled = !unlocked || (SAVE.bestWave[st.id] || 0) < 6;
+    renderWorldMap();
   }
 
   function renderHeroTab() {
@@ -1183,10 +1366,10 @@
   }
 
   function renderRuneTab() {
-    const unlocked = (SAVE.bestWave[1] || 0) >= 10;
+    const unlocked = (SAVE.bestWave[1] || 0) >= 6;
     document.getElementById('rune-unlock-note').textContent = unlocked
       ? 'Awaken Faction Runes with Lotus Crystals for permanent squad harmony.'
-      : 'Reach Wave 10 on Stage 1 to unlock Faction Resonance Runes.';
+      : 'Reach Wave 6 on Realm 1 to unlock Faction Resonance Runes.';
     const factions = [
       { id: 'Sunbeam',   desc: '+10% Purify Power for Aurelius & Great Wizard' },
       { id: 'Moonlight', desc: '+10% Purify Power for Hero Kai & Noctis' },
@@ -1246,21 +1429,26 @@
 
   // ===== BATTLE ENGINE (LOCKED 540x960 LOGICAL CANVAS) =====
   function startRun(stageId, isResume = false) {
+    if (!isResume && !isStageUnlocked(stageId)) {
+      showToast(`Clear Realm ${stageId - 1} (Wave 12) to unlock this biome!`);
+      return;
+    }
     AudioFX.init();
     closeModal();
     releaseJoystick();
     Object.keys(KEYS).forEach(k => { KEYS[k] = false; });
-    const st = STAGES[stageId - 1];
+    const st = STAGES[Math.max(0, Math.min(STAGES.length - 1, (stageId || 1) - 1))];
     const dailyMod = SAVE.dailyEnabled ? getTodayDailyModifier() : null;
     const maxHp = Math.round(getMaxStatueHP() * (dailyMod && dailyMod.id === 'sanctuary_iron' ? 1.5 : 1.0));
     const mode = SAVE.selectedMode || 'story';
+    const storyMax = (window.DMP_PACING && window.DMP_PACING.STORY_MAX_WAVES) || 12;
     if (!isResume) { SAVE.activeRun = null; persistSave(); }
     RUN = {
       mode,
       dailyMod,
       stage: st,
       wave: 0,
-      maxWaves: mode === 'bossrush' ? 10 : mode === 'endless' ? 999 : 30,
+      maxWaves: mode === 'bossrush' ? 10 : mode === 'endless' ? 999 : storyMax,
       hp: maxHp,
       maxHp,
       lvl: 1,
@@ -1284,8 +1472,11 @@
       pillars: [],
       beams: [],
       zones: [],
+      vortexes: [],
       slashes: [],
       specialVfx: [],
+      chainPopCount: 0,
+      chainPopTimer: 0,
       focusedSlot: 0,
       controlledSlot: 0,
       heroSkillCd: 0,
@@ -1390,7 +1581,7 @@
     document.body.dataset.state = 'playing';
     document.getElementById('screen-splash').style.display = 'none';
     document.getElementById('screen-home').style.display = 'none';
-    document.getElementById('hud-stage').textContent = `Stage ${st.id}`;
+    document.getElementById('hud-stage').textContent = `Realm ${st.id}`;
     const leadDef = getPreferredHeroDef();
     const soloAv = document.getElementById('solo-avatar-img');
     if (soloAv && leadDef) {
@@ -2356,7 +2547,7 @@
 
   // ===== WAVE SPAWNING (SMOOTH 3-KNOB ADAPTIVE DIRECTOR + TWIST EVENTS) =====
   function calcPowerDirector() {
-    if (!RUN) return { score: 0, hpMult: 1.0, spdMult: 1.0, threatMult: 1.0, count: 8, spawnCd: 1.2, burstCount: 2, eliteRatio: 0, waveBreatherSec: 2.0 };
+    if (!RUN) return { score: 0, hpMult: 1.0, spdMult: 1.0, threatMult: 1.0, count: 8, spawnCd: 1.2, burstCount: 2, eliteRatio: 0, waveBreatherSec: 1.75, swarmPackCount: 1, swarmPackSize: 4 };
     if (window.DMP_PACING && typeof window.DMP_PACING.computeAdaptiveDirector === 'function') {
       return window.DMP_PACING.computeAdaptiveDirector({
         wave: Math.max(1, RUN.wave || 1),
@@ -2366,9 +2557,10 @@
         pickedSkills: RUN.pickedSkills || [],
         pets: RUN.pets || [],
         dailyModId: RUN.dailyMod ? RUN.dailyMod.id : null,
+        biomeTraitId: RUN.stage ? RUN.stage.biomeTraitId : null,
       });
     }
-    return { score: 0, hpMult: 1.0, spdMult: 0.9, threatMult: 1.0, count: 10, spawnCd: 0.9, burstCount: 2, eliteRatio: 0.1, waveBreatherSec: 2.0 };
+    return { score: 0, hpMult: 1.0, spdMult: 0.9, threatMult: 1.0, count: 10, spawnCd: 0.9, burstCount: 2, eliteRatio: 0.1, waveBreatherSec: 1.75, swarmPackCount: 1, swarmPackSize: 4 };
   }
 
   function startNextWave() {
@@ -2384,61 +2576,60 @@
       RUN.floats.push({ x: STATUE_POS.x, y: STATUE_POS.y - 60, text: `+${waveHeal} HP`, color: '#4ADE80', t: 0, dur: 1.1 });
     }
 
-    // Pythonia Pet Summon Draft — Unlocks Wave 5, 10, 16, 22, 28 in Normal/Endless (and Waves 4, 7 in Boss Rush)
-    const triggerPetDraft =
-      (RUN.mode === 'bossrush' && (RUN.wave === 4 || RUN.wave === 7)) ||
-      (RUN.mode !== 'bossrush' && (RUN.wave === 5 || (RUN.wave >= 10 && (RUN.wave - 10) % 6 === 0)));
-    if (triggerPetDraft) {
+    const queueDraftOrOpen = (mode) => {
       if (document.getElementById('modal-draft').classList.contains('open')) {
         RUN.pendingDrafts = RUN.pendingDrafts || [];
-        RUN.pendingDrafts.push('pet');
+        RUN.pendingDrafts.push(mode);
       } else {
         AudioFX.levelUp();
-        openDraft('pet');
+        openDraft(mode);
       }
+    };
+
+    // Wave 5 Auto Partner Guardian Unlock (so players fight as a 2-Guardian duo across the second half!)
+    const partnerWave = (window.DMP_PACING && window.DMP_PACING.PARTNER_UNLOCK_WAVE) || 5;
+    if (!RUN.backupOffered && RUN.wave >= partnerWave && RUN.squad.length < 2) {
+      RUN.backupOffered = true;
+      showToast('Auto Partner Slot Unlocked! Summon a 2nd Guardian!');
+      queueDraftOrOpen('partner');
+    }
+
+    // Pythonia Pet Summon Draft — Unlocks Wave 3 & 8 in 12-Wave Story (+ every 6 waves in Endless, W4/W7 in Boss Rush)
+    const triggerPetDraft =
+      (RUN.mode === 'bossrush' && (RUN.wave === 4 || RUN.wave === 7)) ||
+      (RUN.mode !== 'bossrush' && (RUN.wave === 3 || RUN.wave === 8 || (RUN.wave >= 14 && (RUN.wave - 8) % 6 === 0)));
+    if (triggerPetDraft) {
+      queueDraftOrOpen('pet');
     }
 
     const st = RUN.stage;
-    const q = [];
-    // Smooth 3-Knob Adaptive Difficulty Director (Owned Skills + Elapsed Time + Wave)
+    // Smooth 3-Knob Adaptive Difficulty Director + Swarm Pack Plan
     const dir = calcPowerDirector();
     RUN.threatMult = dir.threatMult || dir.hpMult;
     RUN.peakThreat = Math.max(RUN.peakThreat || 1.0, RUN.threatMult);
-    const baseCount = dir.count;
-    const hpScale = dir.hpMult;
-    const spdScale = dir.spdMult;
-    const eliteStep = dir.eliteRatio > 0 ? Math.max(3, Math.round(1 / dir.eliteRatio)) : 999;
 
-    if (RUN.mode === 'bossrush') {
-      const bossCycle = ['golem', st.midBoss, st.finalBoss];
-      const bType = bossCycle[(RUN.wave - 1) % bossCycle.length];
-      q.push({ type: bType, hpMult: hpScale * (1.22 + RUN.wave * 0.10), isBoss: true, spdMult: spdScale });
-      for (let i = 0; i < baseCount; i++) q.push({ type: st.pool[i % st.pool.length], hpMult: hpScale, isElite: i % 3 === 0, spdMult: spdScale });
-      showToast(`👑 BOSS RUSH ${RUN.wave}/10! 2x Rewards!`);
-    } else if (RUN.wave === 10 || RUN.wave === 20 || RUN.wave === 30 || (RUN.mode === 'endless' && RUN.wave % 10 === 0)) {
-      const bType = RUN.wave === 10 ? 'golem' : RUN.wave === 20 ? st.midBoss : st.finalBoss;
-      q.push({ type: bType, hpMult: hpScale * 1.60, isBoss: true, spdMult: spdScale });
-      for (let i = 0; i < baseCount + 3; i++) q.push({ type: st.pool[i % st.pool.length], hpMult: hpScale, isElite: i % 4 === 0, spdMult: spdScale });
-      showToast(`👑 Wave ${RUN.wave} MAJOR BOSS! Break its shield with Sun Orbs!`);
-    } else if (RUN.wave % 3 === 0) {
-      q.push({ type: 'golem', hpMult: hpScale * 1.42, isBoss: true, spdMult: spdScale });
-      for (let i = 0; i < baseCount; i++) q.push({ type: st.pool[i % st.pool.length], hpMult: hpScale, isElite: i % eliteStep === 2, spdMult: spdScale });
-      showToast(`⚠️ Wave ${RUN.wave} MINI-BOSS + ELITE PACK!`);
+    let q = [];
+    if (window.DMP_PACING && typeof window.DMP_PACING.buildWaveSpawnPlan === 'function') {
+      const plan = window.DMP_PACING.buildWaveSpawnPlan({
+        wave: RUN.wave,
+        mode: RUN.mode,
+        stage: st,
+        dir,
+      });
+      q = plan.queue || [];
+      if (plan.banner) showToast(plan.banner);
     } else {
-      for (let i = 0; i < baseCount; i++) {
-        const poolLimit = RUN.wave === 1 ? 2 : (RUN.wave === 2 ? 3 : 4);
-        const type = st.pool[i % Math.min(poolLimit, st.pool.length)];
-        const isElite = RUN.wave >= 2 && (type === 'golem' || (i > 0 && i % eliteStep === 0));
-        q.push({ type, hpMult: hpScale * (isElite ? 1.48 : 1), isElite, spdMult: spdScale });
+      for (let i = 0; i < dir.count; i++) {
+        q.push({ type: st.pool[i % st.pool.length], hpMult: dir.hpMult, isElite: false, spdMult: dir.spdMult });
       }
     }
     RUN.spawnQueue = q;
-    // Trigger interactive Battlefield Twist on even non-boss waves (W2, W4, W6, W8...)
+    // Trigger interactive Battlefield Twist on even non-boss waves (W2 Spirit Egg, W4, W8, W10...)
     spawnWaveTwistIfNeeded(dir);
-    // Readable opening burst + smooth adaptive spawn cadence
-    const burst = Math.min(dir.burstCount, RUN.spawnQueue.length);
+    // Readable opening burst (extra crisp on Swarm waves!)
+    const burst = Math.min(dir.isSwarmWave ? Math.max(4, dir.burstCount + 2) : dir.burstCount, RUN.spawnQueue.length);
     for (let b = 0; b < burst; b++) spawnDemon(RUN.spawnQueue.shift());
-    RUN.spawnCd = dir.spawnCd;
+    RUN.spawnCd = dir.isSwarmWave ? Math.max(0.16, dir.spawnCd * 0.72) : dir.spawnCd;
     syncBattleHUD();
   }
 
@@ -2484,13 +2675,22 @@
   }
 
   function spawnDemon(entry) {
-    const d = DEMON_DEFS[entry.type];
-    const maxHp = Math.round(d.hp * entry.hpMult);
+    const d = DEMON_DEFS[entry.type] || DEMON_DEFS.imp;
+    const maxHp = Math.max(14, Math.round(d.hp * (entry.hpMult || 1)));
+    const spawnX = Number.isFinite(entry.x)
+      ? entry.x
+      : Number.isFinite(entry.clusterX)
+        ? Math.max(58, Math.min(LOG_W - 58, entry.clusterX + (Math.random() - 0.5) * 32))
+        : (70 + Math.random() * (LOG_W - 140));
+    const spawnY = Number.isFinite(entry.y)
+      ? entry.y
+      : (entry.isSwarm ? (-24 - Math.random() * 54) : (-36 - Math.random() * 40));
     RUN.demons.push({
       def: d,
       archetype: entry.type,
-      x: 70 + Math.random() * (LOG_W - 140),
-      y: -36 - Math.random() * 40,
+      behavior: d.behavior || (entry.isSwarm ? 'swarm' : 'chaser'),
+      x: spawnX,
+      y: spawnY,
       hp: maxHp,
       maxHp,
       spd: d.spd * (entry.spdMult || 1) * (0.94 + Math.random() * 0.12),
@@ -2498,6 +2698,7 @@
       slowFactor: 1,
       wobble: Math.random() * Math.PI * 2,
       walkPhase: Math.random() * Math.PI * 2,
+      orbitDir: Math.random() < 0.5 ? 1 : -1,
       facing: 1,
       kbX: 0,
       kbY: 0,
@@ -2505,15 +2706,17 @@
       sy: 1,
       stompCd: 0.5,
       hitFlash: 0,
+      isSwarm: !!entry.isSwarm,
       isBoss: entry.isBoss || d.boss,
       isElite: !!entry.isElite,
       grumpyShield: (entry.isBoss || d.boss) ? 3 : (entry.isElite ? (2 + (RUN.dailyMod && RUN.dailyMod.id === 'arcane_focus' ? 1 : 0)) : 0),
       staggerTimer: 0,
       chargeState: 'idle',
-      chargeTimer: 1.6 + Math.random() * 1.8,
+      chargeTimer: 1.4 + Math.random() * 1.6,
       chargeTx: 0,
       chargeTy: 0,
       shootCd: 1.5 + Math.random() * 1.5,
+      enteredArena: Number.isFinite(entry.y) && entry.y >= HUD_SAFE_Y,
     });
     if (entry.isBoss || d.boss) {
       showToast(`👑 ${d.name} has a Grumpy Shield! Grab 3 ☀️ Sun Orbs to stagger!`);
@@ -2529,7 +2732,7 @@
     }
   }
 
-  function purifyDemon(demon, power, isCrit = false, kbDirX = 0, kbDirY = -1, shieldBreak = 0) {
+  function purifyDemon(demon, power, isCrit = false, kbDirX = 0, kbDirY = -1, shieldBreak = 0, chainHop = 0) {
     if (!isDemonTargetable(demon) || !Number.isFinite(power) || power <= 0) return;
     if (!Number.isFinite(kbDirX)) kbDirX = 0;
     if (!Number.isFinite(kbDirY)) kbDirY = -1;
@@ -2566,26 +2769,28 @@
     // Tactile hit-squash & gentle knockback velocity
     demon.sx = isCrit ? 1.28 : 1.20;
     demon.sy = isCrit ? 0.75 : 0.82;
-    const kbForce = demon.isBoss ? 22 : (isCrit ? 88 : 54);
+    const kbForce = demon.isBoss ? 22 : (isCrit ? 76 : 44);
     demon.kbX += kbDirX * kbForce;
     demon.kbY += kbDirY * kbForce;
     const shownVal = Math.max(1, Math.round(effPow));
-    const fCol = demon.grumpyShield > 0 ? '#94A3B8' : (demon.staggerTimer > 0 ? '#38BDF8' : (RUN.feverTimer > 0 && isCrit ? '#FB923C' : (isCrit ? '#FDE047' : '#FFFFFF')));
+    const fCol = chainHop > 0 ? '#67E8F9' : (demon.grumpyShield > 0 ? '#94A3B8' : (demon.staggerTimer > 0 ? '#38BDF8' : (RUN.feverTimer > 0 && isCrit ? '#FB923C' : (isCrit ? '#FDE047' : '#FFFFFF'))));
     const fTxt = demon.staggerTimer > 0 ? `⚡${shownVal}!` : (isCrit ? `✨${shownVal}!` : `${shownVal}`);
     const maxF = getPerfPreset().maxFloats || 24;
-    if (RUN.floats.length >= maxF) RUN.floats.shift();
-    RUN.floats.push({
-      x: demon.x + (Math.random() - 0.5) * 28,
-      y: demon.y - demon.def.size * 0.65,
-      vx: (Math.random() - 0.5) * 32,
-      vy: isCrit ? -72 : -54,
-      text: fTxt,
-      color: fCol,
-      t: 0, dur: 0.76, big: isCrit || demon.staggerTimer > 0
-    });
-    if (isCrit) {
+    if (!demon.isSwarm || chainHop === 0 || RUN.floats.length < Math.floor(maxF * 0.75)) {
+      if (RUN.floats.length >= maxF) RUN.floats.shift();
+      RUN.floats.push({
+        x: demon.x + (Math.random() - 0.5) * 28,
+        y: demon.y - demon.def.size * 0.65,
+        vx: (Math.random() - 0.5) * 32,
+        vy: isCrit ? -72 : -54,
+        text: fTxt,
+        color: fCol,
+        t: 0, dur: 0.72, big: isCrit || demon.staggerTimer > 0
+      });
+    }
+    if (isCrit && chainHop === 0) {
       spawnSparkles(demon.x, demon.y - 20, 3, '#FDE047');
-      if (Math.random() < 0.32) spawnComicPop(demon.x + (Math.random() - 0.5) * 20, demon.y - 34, Math.random() < 0.5 ? 'POW!' : 'BONK!', '#FDE047', 0.78, true);
+      if (Math.random() < 0.28) spawnComicPop(demon.x + (Math.random() - 0.5) * 20, demon.y - 34, Math.random() < 0.5 ? 'POW!' : 'BONK!', '#FDE047', 0.78, true);
     }
     // Boss Phase-2 Enrage at 50% HP
     if (demon.isBoss && !demon.enraged && demon.hp > 0 && demon.hp <= demon.maxHp * 0.5) {
@@ -2608,8 +2813,8 @@
         RUN.twistObj.hatchProgress = Math.min(RUN.twistObj.hatchNeed, (RUN.twistObj.hatchProgress || 0) + 0.85);
         spawnSparkles(RUN.twistObj.x, RUN.twistObj.y - 16, 4, '#FDE047');
       }
-      // Drop tactile Combo Reset Star on Bosses, Elites, or every 12th combo streak!
-      if ((demon.isBoss || (demon.isElite && Math.random() < 0.72) || (RUN.combo > 0 && RUN.combo % 12 === 0)) && RUN.pickups.length < 6) {
+      // Drop tactile Combo Reset Star on Bosses, Elites, or every 14th combo streak!
+      if ((demon.isBoss || (demon.isElite && Math.random() < 0.72) || (RUN.combo > 0 && RUN.combo % 14 === 0)) && RUN.pickups.length < 6) {
         RUN.pickups.push({
           kind: 'combo_star',
           x: Math.max(70, Math.min(LOG_W - 70, demon.x)),
@@ -2619,13 +2824,21 @@
         });
       }
       if (RUN.feverTimer <= 0) {
-        const _fevGain = ((demon.isBoss ? 30 : demon.isElite ? 15 : 6) + Math.min(5, Math.floor(RUN.combo / 5))) * (RUN.dailyMod && RUN.dailyMod.id === 'golden_surge' ? 1.25 : 1.0);
+        const auroraBoost = RUN.stage && RUN.stage.biomeTraitId === 'aurora_surge' ? 1.25 : 1.0;
+        const _fevGain = ((demon.isBoss ? 30 : demon.isElite ? 15 : (demon.isSwarm ? 3.5 : 6)) + Math.min(5, Math.floor(RUN.combo / 5))) * (RUN.dailyMod && RUN.dailyMod.id === 'golden_surge' ? 1.25 : 1.0) * auroraBoost;
         addFeverCharge(_fevGain);
       }
-      if (demon.isElite || demon.isBoss || Math.random() < 0.22) {
+      // Lantern Gremlin pops in a bright golden spark burst (+8 Fever + bonus gold)!
+      if (demon.archetype === 'gremlin') {
+        addFeverCharge(8);
+        RUN.goldEarned += 4;
+        if (RUN.rings.length < 24) RUN.rings.push({ x: demon.x, y: demon.y, r: 10, maxR: 110, color: '#FDE047', t: 0, dur: 0.34 });
+        spawnSparkles(demon.x, demon.y - 14, 6, '#FDE047');
+      }
+      if (demon.isElite || demon.isBoss || (!demon.isSwarm && Math.random() < 0.22)) {
         RUN.mpOrbs.push({ x: demon.x, y: demon.y - 10, vx: (Math.random() - 0.5) * 70, vy: -55, mp: demon.isElite ? 9 : 5, t: 0 });
       }
-      RUN.duoGauge = Math.min(100, RUN.duoGauge + (demon.isBoss ? 25 : 4));
+      RUN.duoGauge = Math.min(100, RUN.duoGauge + (demon.isBoss ? 25 : (demon.isSwarm ? 2.5 : 4)));
       SAVE.totalPurified += 1;
       ensureCodexState();
       const _arch = demon.archetype || demon.type; if (_arch) SAVE.codex.purifiedByType[_arch] = (SAVE.codex.purifiedByType[_arch] || 0) + 1;
@@ -2643,17 +2856,19 @@
         RUN.trauma = Math.min(1, RUN.trauma + 0.30);
       }
       if (RUN.decals.length >= 22) RUN.decals.shift();
-      RUN.decals.push({ x: demon.x, y: demon.y, r: demon.isBoss ? 48 : 22, color: '#FEF08A', kind: 'lotus', t: 0, dur: 6.5 });
-      spawnDustPuff(demon.x, demon.y - 6, demon.isBoss ? 10 : 5, '#FFFFFF', 24, demon.isBoss ? 1.35 : 0.95);
-      spawnSparkles(demon.x, demon.y - 18, demon.isBoss ? 8 : 4, '#FDE047');
-      if (RUN.blooms.length < 16) RUN.blooms.push({ x: demon.x, y: demon.y - 16, size: demon.def.size * 1.95, t: 0, dur: 0.44 });
-      RUN.spirits.push({
-        sprite: demon.def.spirit,
-        x: demon.x, y: demon.y,
-        size: demon.def.size,
-        t: 0, dur: 1.55,
-        sparkCd: 0.15,
-      });
+      RUN.decals.push({ x: demon.x, y: demon.y, r: demon.isBoss ? 48 : (demon.isSwarm ? 16 : 22), color: '#FEF08A', kind: 'lotus', t: 0, dur: 5.5 });
+      spawnDustPuff(demon.x, demon.y - 6, demon.isBoss ? 10 : (demon.isSwarm ? 3 : 5), '#FFFFFF', 22, demon.isBoss ? 1.35 : 0.85);
+      spawnSparkles(demon.x, demon.y - 18, demon.isBoss ? 8 : (demon.isSwarm ? 2 : 4), '#FDE047');
+      if (RUN.blooms.length < 16) RUN.blooms.push({ x: demon.x, y: demon.y - 16, size: demon.def.size * 1.95, t: 0, dur: 0.42 });
+      if (RUN.spirits.length < 28) {
+        RUN.spirits.push({
+          sprite: demon.def.spirit,
+          x: demon.x, y: demon.y,
+          size: demon.def.size,
+          t: 0, dur: 1.45,
+          sparkCd: 0.18,
+        });
+      }
       const xpGain = Math.round(demon.def.xp * (1 + SAVE.statue.xpRank * 0.10));
       // Pop out magnetizing blue XP diamond(s)
       const gemCount = demon.isBoss ? 4 : 1;
@@ -2671,11 +2886,71 @@
           phase: 'pop',
         });
       }
-      RUN.goldEarned += demon.def.gold;
+      const goldMult = (RUN.stage && RUN.stage.biomeTraitId === 'harvest_gust') ? 1.25 : 1.0;
+      RUN.goldEarned += Math.max(1, Math.round(demon.def.gold * goldMult));
       if (demon.isBoss) {
         RUN.gemsEarned += 15;
         RUN.lotusEarned += 6;
         AudioFX.bossClear();
+      }
+
+      // Acorn Sproutling Splitter: splits into 2 snappy Mini-Sprouts built for Chain-Purify combos!
+      if (demon.archetype === 'sproutling' && RUN.demons.length < 44) {
+        const dirNow = calcPowerDirector();
+        for (let sp = 0; sp < 2; sp++) {
+          const sx = Math.max(46, Math.min(LOG_W - 46, demon.x + (sp === 0 ? -24 : 24)));
+          const sy = Math.max(HUD_SAFE_Y + 8, Math.min(STATUE_POS.y - 46, demon.y + (Math.random() - 0.5) * 16));
+          spawnDemon({ type: 'mini_sprout', x: sx, y: sy, hpMult: dirNow.hpMult * 0.45, spdMult: dirNow.spdMult * 1.15, isSwarm: true });
+        }
+      }
+
+      // CHAIN-PURIFY DOMINO EXPLOSION: popping a demon in a tight crowd chains shockwaves into neighbors!
+      RUN.chainPopCount = (RUN.chainPopTimer > 0 ? RUN.chainPopCount : 0) + 1;
+      RUN.chainPopTimer = 0.68;
+      const chainSpec = (window.DMP_PACING && typeof window.DMP_PACING.computeChainPurifySpec === 'function')
+        ? window.DMP_PACING.computeChainPurifySpec({
+            hop: chainHop,
+            killPower: effPow,
+            isSwarm: demon.isSwarm,
+            biomeTraitId: RUN.stage ? RUN.stage.biomeTraitId : null,
+            feverActive: RUN.feverTimer > 0,
+          })
+        : { canChain: chainHop < 3, nextHop: chainHop + 1, radius: 84, damage: Math.round(effPow * 0.42), feverBonus: 1.2 };
+
+      if (chainSpec.canChain) {
+        const neighbors = [];
+        for (let ni = 0; ni < RUN.demons.length; ni++) {
+          const nb = RUN.demons[ni];
+          if (nb !== demon && isDemonTargetable(nb) && Math.hypot(nb.x - demon.x, nb.y - demon.y) <= chainSpec.radius) {
+            neighbors.push(nb);
+            if (neighbors.length >= 6) break;
+          }
+        }
+        if (neighbors.length > 0) {
+          if (RUN.rings.length < 28) {
+            RUN.rings.push({
+              x: demon.x,
+              y: demon.y - 8,
+              r: 12,
+              maxR: chainSpec.radius,
+              color: chainHop === 0 ? '#FDE047' : '#38BDF8',
+              t: 0,
+              dur: 0.28,
+            });
+          }
+          addFeverCharge(chainSpec.feverBonus);
+          neighbors.forEach(nb => {
+            if (!isDemonTargetable(nb)) return;
+            const ddx = nb.x - demon.x, ddy = nb.y - demon.y;
+            const dd = Math.hypot(ddx, ddy) || 1;
+            purifyDemon(nb, chainSpec.damage, chainHop > 0, (ddx / dd) * 0.35, (ddy / dd) * 0.35, 0, chainSpec.nextHop);
+          });
+        }
+      }
+      if (RUN.chainPopCount === 4 || RUN.chainPopCount === 8 || (RUN.chainPopCount > 8 && RUN.chainPopCount % 5 === 0)) {
+        const label = RUN.chainPopCount >= 8 ? `MEGA PURIFY ×${RUN.chainPopCount}!` : `CHAIN ×${RUN.chainPopCount}!`;
+        spawnComicPop(demon.x, Math.max(HUD_SAFE_Y + 34, demon.y - 42), label, RUN.chainPopCount >= 8 ? '#FF7EB6' : '#FDE047', RUN.chainPopCount >= 8 ? 1.18 : 0.96, true);
+        RUN.trauma = Math.min(1, RUN.trauma + (RUN.chainPopCount >= 8 ? 0.34 : 0.16));
       }
     }
   }
@@ -2726,7 +3001,9 @@
   function recordWaveMilestone(waveCleared) {
     const sid = RUN.stage.id;
     if (waveCleared > (SAVE.bestWave[sid] || 0)) SAVE.bestWave[sid] = waveCleared;
-    [10, 20, 30].forEach((m, idx) => {
+    const chestWaves = (window.DMP_PACING && window.DMP_PACING.STORY_CHEST_WAVES) || [4, 8, 12];
+    if (!Array.isArray(SAVE.chests[sid])) SAVE.chests[sid] = [false, false, false];
+    chestWaves.forEach((m, idx) => {
       if (waveCleared >= m && !SAVE.chests[sid][idx]) {
         SAVE.chests[sid][idx] = true;
         SAVE.gold += 120 * (idx + 1);
@@ -2791,19 +3068,59 @@
     });
     SAVE.leaderboard.sort((a, b) => (b.wave - a.wave) || (b.purified - a.purified));
     SAVE.leaderboard = SAVE.leaderboard.slice(0, 8);
+
+    const sid = RUN.stage.id;
+    let earnedStars = 0;
+    let unlockedNextRealm = null;
     if (RUN.mode === 'story') {
-      if (victory) recordWaveMilestone(30);
-      else recordWaveMilestone(Math.max(0, RUN.wave - 1));
+      const storyMax = RUN.maxWaves || 12;
+      const wasNextUnlocked = sid < STAGES.length ? isStageUnlocked(sid + 1) : true;
+      if (victory) {
+        recordWaveMilestone(storyMax);
+        const hpRatio = RUN.maxHp > 0 ? RUN.hp / RUN.maxHp : 0;
+        earnedStars = (window.DMP_PACING && typeof window.DMP_PACING.evaluateStageStars === 'function')
+          ? window.DMP_PACING.evaluateStageStars(storyMax, storyMax, hpRatio)
+          : (hpRatio >= 0.85 ? 3 : hpRatio >= 0.60 ? 2 : 1);
+        if (!SAVE.stars) SAVE.stars = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+        SAVE.stars[sid] = Math.max(SAVE.stars[sid] || 0, earnedStars);
+        if (!wasNextUnlocked && sid < STAGES.length) {
+          unlockedNextRealm = STAGES[sid];
+          SAVE.selectedStage = unlockedNextRealm.id;
+        }
+      } else {
+        recordWaveMilestone(Math.max(0, RUN.wave - 1));
+      }
     }
     persistSave();
     syncCurrencies();
 
+    const starStripHtml = victory && RUN.mode === 'story'
+      ? `<div style="font-size:24px; letter-spacing:4px; margin:6px 0 4px; color:#F59E0B; text-shadow:0 2px 0 #141418;">${[1,2,3].map(n => n <= earnedStars ? '★' : '<span style="color:#CBD5E1;">★</span>').join('')}</div>`
+      : '';
+    const unlockBannerHtml = unlockedNextRealm
+      ? `<div class="comic-box" style="padding:7px 10px; margin:6px 0 8px; background:#ECFDF5; color:#065F46; font-size:12px; font-weight:800;">World Map Unlocked: Realm ${unlockedNextRealm.id} — ${unlockedNextRealm.name}!</div>`
+      : '';
+
+    const footerActions = [
+      { label: 'World Map', cls: '', onClick: () => { closeModal(); exitToHome(); } },
+      { label: 'Play Again', cls: unlockedNextRealm ? '' : 'gold', onClick: () => { closeModal(); startRun(sid); } },
+    ];
+    if (victory && sid < STAGES.length && isStageUnlocked(sid + 1)) {
+      footerActions.push({
+        label: `Next: Realm ${sid + 1}`,
+        cls: 'gold',
+        onClick: () => { SAVE.selectedStage = sid + 1; persistSave(); closeModal(); startRun(sid + 1); },
+      });
+    }
+
     openModal(
-      victory ? '🌟 Sanctuary Purified!' : '🌸 Sanctuary Rest Needed',
+      victory ? '🌟 Realm Purified!' : '🌸 Sanctuary Rest Needed',
       `<div style="text-align:center;">
         <div style="font-size:15px; font-weight:900; color:${victory ? '#15803D' : '#D97706'};">
-          ${victory ? `Perfect Clear — Stage ${RUN.stage.id}!` : `Reached Wave ${RUN.wave} / ${RUN.mode === 'endless' ? '∞' : RUN.maxWaves}`}
+          ${victory ? `Realm ${RUN.stage.id} Cleared — ${RUN.stage.name}!` : `Reached Wave ${RUN.wave} / ${RUN.mode === 'endless' ? '∞' : RUN.maxWaves}`}
         </div>
+        ${starStripHtml}
+        ${unlockBannerHtml}
         <div style="margin:10px 0; display:grid; grid-template-columns:repeat(2,1fr); gap:6px; font-size:12px;">
           <div class="comic-box" style="padding:6px;">✨ Freed: <strong>${RUN.purified}</strong></div>
           <div class="comic-box" style="padding:6px; background:#FEF3C7; color:#92400E;">⚔️ Peak Threat: <strong>x${(RUN.peakThreat || 1).toFixed(2)}</strong></div>
@@ -2860,10 +3177,7 @@
             }).join('') + `</div>`;
         })()}
       </div>`,
-      [
-        { label: '🏠 Sanctuary Home', cls: '', onClick: () => { closeModal(); exitToHome(); } },
-        { label: '▶ Play Again', cls: 'gold', onClick: () => { closeModal(); startRun(RUN.stage.id); } }
-      ]
+      footerActions
     );
   }
 
@@ -3190,26 +3504,31 @@
       }
       if (target) applyChainSpark(target.x, target.y, basePow);
     } else if (tier === 2) {
-      // S2 (35 MP): Tactical Crowd-Control Zone — pulls/slows/knocks back & cracks Shields + clears enemy orbs!
+      // S2 (35 MP): Tactical Vacuum Control Zone — pulls crowded swarms INWARD for Chain-Purify wipeouts!
       AudioFX.pulse();
       const zx = target ? target.x : g.x;
       const zy = target ? target.y : Math.max(220, g.y - 120);
-      RUN.zones.push({ x: zx, y: zy, r: 108, color: g.def.accent || '#A78BFA', t: 0, dur: 3.2, tickPow: basePow * 0.48, tickCd: 0.25 });
+      const vacBoost = RUN.stage && RUN.stage.biomeTraitId === 'lunar_breeze' ? 1.20 : 1.0;
+      const vacR = Math.round(175 * vacBoost);
+      if (!Array.isArray(RUN.vortexes)) RUN.vortexes = [];
+      RUN.vortexes.push({ x: zx, y: zy, r: vacR, strength: 340 * vacBoost, color: g.def.accent || '#38BDF8', t: 0, dur: 0.90 });
+      RUN.zones.push({ x: zx, y: zy, r: 112, color: g.def.accent || '#A78BFA', t: 0, dur: 3.2, tickPow: basePow * 0.48, tickCd: 0.25 });
       RUN.trauma = Math.min(1, RUN.trauma + 0.32);
       if (RUN.decals.length < 22) RUN.decals.push({ x: zx, y: zy, r: 64, color: g.def.accent || '#A78BFA', kind: 'scorch', t: 0, dur: 5.5 });
-      RUN.rings.push({ x: zx, y: zy, r: 14, maxR: 125, color: cfg.col, t: 0, dur: 0.38 });
+      RUN.rings.push({ x: zx, y: zy, r: 14, maxR: vacR * 0.85, color: '#38BDF8', t: 0, dur: 0.38 });
       spawnCinemaSkillVfx(g.def.id, 2, zx, zy, g.def.accent || cfg.col);
       RUN.lanterns.forEach(lt => { if (!lt.blown && Math.hypot(lt.x - zx, lt.y - zy) <= 135) detonateLantern(lt, 0); });
       // Clear nearby purple enemy orbs!
-      RUN.enemyOrbs = RUN.enemyOrbs.filter(o => Math.hypot(o.x - zx, o.y - zy) > 130);
+      RUN.enemyOrbs = RUN.enemyOrbs.filter(o => Math.hypot(o.x - zx, o.y - zy) > 140);
       RUN.demons.forEach(d => {
         if (d.hp <= 0) return;
         const dist = Math.hypot(d.x - zx, d.y - zy);
-        if (dist <= 135) {
+        if (dist <= vacR) {
           d.slowTimer = 2.4; d.slowFactor = 0.35;
-          const nx = (d.x - g.x) / (Math.hypot(d.x - g.x, d.y - g.y) || 1);
-          const ny = (d.y - g.y) / (Math.hypot(d.x - g.x, d.y - g.y) || 1);
-          purifyDemon(d, basePow * 0.92, true, nx * 1.4, ny * 1.4 - 0.6, cfg.sb);
+          // Pull INWARD toward vortex center instead of scattering outward!
+          const inX = (zx - d.x) / (dist || 1);
+          const inY = (zy - d.y) / (dist || 1);
+          purifyDemon(d, basePow * 0.92, true, inX * 1.15, inY * 1.15, cfg.sb);
         }
       });
       applyChainSpark(zx, zy, basePow);
@@ -3305,7 +3624,19 @@
     g.sx = 1.24;
     g.sy = 0.80;
     g.popScale = 1.09;
-    if (RUN.rings.length < 40) RUN.rings.push({ x: g.x, y: g.y, r: 10, maxR: 38, color: g.def.accent || '#38BDF8', t: 0, dur: 0.24 });
+    if (RUN.rings.length < 40) RUN.rings.push({ x: g.x, y: g.y, r: 10, maxR: 48, color: g.def.accent || '#38BDF8', t: 0, dur: 0.24 });
+    // Quick Dash-Gather Vortex: gently pulls nearby swarmers behind your dash for instant combo follow-ups!
+    if (!Array.isArray(RUN.vortexes)) RUN.vortexes = [];
+    const dashVacBoost = RUN.stage && RUN.stage.biomeTraitId === 'lunar_breeze' ? 1.20 : 1.0;
+    RUN.vortexes.push({
+      x: Math.max(46, Math.min(LOG_W - 46, g.x + (dx / len) * 56)),
+      y: Math.max(HUD_SAFE_Y + 30, Math.min(STATUE_POS.y - 54, g.y + (dy / len) * 56)),
+      r: Math.round(115 * dashVacBoost),
+      strength: 220 * dashVacBoost,
+      color: '#38BDF8',
+      t: 0,
+      dur: 0.36,
+    });
     AudioFX.dashWhoosh();
     if (RUN.evos.dashTrail > 0) {
       RUN.zones.push({ x: g.x, y: g.y, r: 58, color: '#FDE047', t: 0, dur: 2.2, tickPow: g.def.power * 0.7 * RUN.evos.dashTrail, tickCd: 0.22 });
@@ -4618,7 +4949,8 @@
         }
         return;
       }
-      const mpFlow = 1 + (SAVE.statue.mpRank || 0) * 0.15;
+      const dewMult = (RUN.stage && RUN.stage.biomeTraitId === 'morning_dew') ? 1.12 : 1.0;
+      const mpFlow = (1 + (SAVE.statue.mpRank || 0) * 0.15) * dewMult;
       g.mp = Math.min(g.maxMp, g.mp + (RUN.frenzyTimer > 0 ? 3.5 : 1.4) * mpFlow * sdt);
       g.cd -= sdt * (RUN.frenzyTimer > 0 ? 1.85 : 1.0) * (RUN.feverTimer > 0 ? 1.25 : 1.0);
 
@@ -4893,6 +5225,34 @@
       if (z.t >= z.dur) RUN.zones.splice(i, 1);
     }
 
+    // Update Chain-Purify Combo Window & Vacuum Pull Vortexes
+    if (RUN.chainPopTimer > 0) {
+      RUN.chainPopTimer = Math.max(0, RUN.chainPopTimer - sdt);
+      if (RUN.chainPopTimer <= 0) RUN.chainPopCount = 0;
+    }
+    if (RUN.vortexes && RUN.vortexes.length > 0) {
+      for (let i = RUN.vortexes.length - 1; i >= 0; i--) {
+        const v = RUN.vortexes[i];
+        v.t += sdt;
+        if (v.t >= v.dur) { RUN.vortexes.splice(i, 1); continue; }
+        const pullPower = (v.pull || 195) * (1 - 0.35 * (v.t / v.dur));
+        for (const d of RUN.demons) {
+          if (d.hp <= 0 || !isDemonTargetable(d)) continue;
+          const dx = v.x - d.x, dy = v.y - d.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 10 && dist <= v.r) {
+            const bossFactor = d.isBoss ? 0.28 : (d.isElite ? 0.65 : 1.0);
+            const falloff = 0.45 + 0.55 * (1 - dist / v.r);
+            const step = Math.min(dist - 8, pullPower * bossFactor * falloff * sdt);
+            d.x = Math.max(28, Math.min(LOG_W - 28, d.x + (dx / dist) * step));
+            d.y = Math.max(HUD_SAFE_Y, Math.min(STATUE_POS.y - 26, d.y + (dy / dist) * step));
+            d.slowTimer = Math.max(d.slowTimer || 0, 0.25);
+            d.slowFactor = Math.min(d.slowFactor || 1, 0.72);
+          }
+        }
+      }
+    }
+
     // Update Projectiles
     for (let i = RUN.projs.length - 1; i >= 0; i--) {
       const p = RUN.projs[i];
@@ -4968,40 +5328,44 @@
       }
 
       const heroT = RUN.squad[RUN.controlledSlot] || RUN.squad[0];
-      // Boar Charge Archetype (telegraphs red lane -> bull-rushes -> gets dizzy if dodged!)
-      if (d.archetype === 'boar' && heroT && heroT.meditateTimer <= 0 && d.y > 60 && d.staggerTimer <= 0) {
+      // Boar & Cinder Boar Charge Archetype (telegraphs lane -> bull-rushes -> gets dizzy if dodged!)
+      if ((d.archetype === 'boar' || d.archetype === 'cinder_boar') && heroT && heroT.meditateTimer <= 0 && d.y > 60 && d.staggerTimer <= 0) {
+        const isCinder = d.archetype === 'cinder_boar';
         d.chargeTimer -= sdt;
-        if (d.chargeState === 'idle' && d.chargeTimer <= 0 && Math.hypot(heroT.x - d.x, heroT.y - d.y) < 280) {
-          d.chargeState = 'windup'; d.chargeTimer = 0.82;
+        if (d.chargeState === 'idle' && d.chargeTimer <= 0 && Math.hypot(heroT.x - d.x, heroT.y - d.y) < (isCinder ? 310 : 280)) {
+          d.chargeState = 'windup'; d.chargeTimer = isCinder ? 0.58 : 0.82;
           d.chargeTx = heroT.x; d.chargeTy = heroT.y;
         } else if (d.chargeState === 'windup') {
-          if (d.chargeTimer <= 0) { d.chargeState = 'rush'; d.chargeTimer = 0.45; }
+          if (d.chargeTimer <= 0) { d.chargeState = 'rush'; d.chargeTimer = isCinder ? 0.48 : 0.45; }
           continue;
         } else if (d.chargeState === 'rush') {
           const rx = d.chargeTx - d.x, ry = d.chargeTy - d.y;
           const rd = Math.hypot(rx, ry) || 1;
-          d.x = Math.max(26, Math.min(LOG_W - 26, d.x + (rx / rd) * 310 * sdt));
-          d.y = Math.max(20, Math.min(STATUE_POS.y - 24, d.y + (ry / rd) * 310 * sdt));
+          const rushSpd = isCinder ? 375 : 310;
+          d.x = Math.max(26, Math.min(LOG_W - 26, d.x + (rx / rd) * rushSpd * sdt));
+          d.y = Math.max(20, Math.min(STATUE_POS.y - 24, d.y + (ry / rd) * rushSpd * sdt));
           if (heroT.invuln <= 0 && Math.hypot(heroT.x - d.x, heroT.y - d.y) < 24) {
-            heroT.hp = Math.max(0, heroT.hp - 26); heroT.invuln = 0.65; RUN.screenShake = 7;
-            RUN.floats.push({ x: heroT.x, y: heroT.y - 54, vy: -40, text: '-26 HP', color: '#FB7185', t: 0, dur: 0.8, big: false });
+            const rushDmg = isCinder ? 30 : 26;
+            heroT.hp = Math.max(0, heroT.hp - rushDmg); heroT.invuln = 0.65; RUN.screenShake = 7;
+            RUN.floats.push({ x: heroT.x, y: heroT.y - 54, vy: -40, text: `-${rushDmg} HP`, color: '#FB7185', t: 0, dur: 0.8, big: false });
             if (heroT.hp <= 0) { heroT.meditateTimer = 3.5; RUN.hp = Math.max(1, RUN.hp - Math.round(RUN.maxHp * 0.12)); }
-            d.chargeState = 'idle'; d.chargeTimer = 3.2;
+            d.chargeState = 'idle'; d.chargeTimer = isCinder ? 2.7 : 3.2;
           } else if (d.chargeTimer <= 0) {
-            d.chargeState = 'idle'; d.chargeTimer = 3.4; d.staggerTimer = 1.5;
+            d.chargeState = 'idle'; d.chargeTimer = isCinder ? 2.9 : 3.4; d.staggerTimer = 1.5;
             RUN.floats.push({ x: d.x, y: d.y - 40, vy: -32, text: '😵 DIZZY!', color: '#FDE047', t: 0, dur: 0.85, big: false });
           }
           continue;
         }
       }
-      // Bat Ranged Archetype (fires slow purple gloom orbs toward your Hero!)
-      if (d.archetype === 'bat' && heroT && heroT.meditateTimer <= 0 && d.y > 70 && d.staggerTimer <= 0) {
+      // Bat & Frost Wisp Ranged Archetype (fires slow gloom/frost orbs toward your Hero!)
+      if ((d.archetype === 'bat' || d.archetype === 'frost_wisp') && heroT && heroT.meditateTimer <= 0 && d.y > 70 && d.staggerTimer <= 0) {
         d.shootCd -= sdt;
         if (d.shootCd <= 0) {
-          d.shootCd = 2.6 + Math.random() * 1.1;
+          d.shootCd = (d.archetype === 'frost_wisp' ? 3.1 : 2.6) + Math.random() * 1.1;
           const bx = heroT.x - d.x, by = heroT.y - d.y;
           const bd = Math.hypot(bx, by) || 1;
-          RUN.enemyOrbs.push({ x: d.x, y: d.y - 14, vx: (bx / bd) * 145, vy: (by / bd) * 145, dmg: 20, t: 0 });
+          const spdOrb = d.archetype === 'frost_wisp' ? 132 : 145;
+          RUN.enemyOrbs.push({ x: d.x, y: d.y - 14, vx: (bx / bd) * spdOrb, vy: (by / bd) * spdOrb, dmg: d.archetype === 'frost_wisp' ? 16 : 20, t: 0, color: d.archetype === 'frost_wisp' ? '#38BDF8' : '#A855F7' });
         }
       }
       // Contact Pressure vs Hero (gives real risk & reason to move/dash!)
@@ -5029,7 +5393,7 @@
       // Interactive target selection: flank toward active Spirit Egg, chase Hero if Imp, or march to Sanctuary!
       const eggObj = (RUN.twistObj && RUN.twistObj.kind === 'spirit_egg' && RUN.activeTwist && !RUN.activeTwist.completed) ? RUN.twistObj : null;
       const chaseEgg = !!(eggObj && !d.isBoss && (Math.hypot(eggObj.x - d.x, eggObj.y - d.y) < 265 || d.archetype === 'imp'));
-      const chaseHero = !chaseEgg && (d.archetype === 'imp' && heroT && heroT.meditateTimer <= 0 && Math.hypot(heroT.x - d.x, heroT.y - d.y) < 230);
+      const chaseHero = !chaseEgg && ((d.archetype === 'imp' || d.behavior === 'orbiter') && heroT && heroT.meditateTimer <= 0 && Math.hypot(heroT.x - d.x, heroT.y - d.y) < 230);
       const tx = chaseEgg ? eggObj.x : (chaseHero ? heroT.x : STATUE_POS.x);
       const ty = chaseEgg ? eggObj.y : (chaseHero ? heroT.y : (STATUE_POS.y - 26));
       const dx = tx - d.x;
@@ -5037,11 +5401,23 @@
       const dist = Math.hypot(dx, dy);
       if (dist > (chaseEgg ? 18 : (chaseHero ? 22 : 36))) {
         const sp = d.spd * d.slowFactor * sdt;
-        const moveX = (dx / dist) * sp + sepX * sdt;
-        const moveY = (dy / dist) * sp + sepY * sdt;
+        let latX = 0, latY = 0;
+        const perpX = -dy / dist, perpY = dx / dist;
+        if (d.behavior === 'flanker') {
+          const wave = Math.sin(d.walkPhase * 0.85 + d.wobble * 0.35) * 56 * d.slowFactor * sdt;
+          latX = perpX * wave; latY = perpY * wave * 0.35;
+        } else if (d.behavior === 'sprinter') {
+          const dart = Math.sin(d.walkPhase * 1.15) * 44 * d.slowFactor * sdt;
+          latX = perpX * dart;
+        } else if (d.behavior === 'orbiter') {
+          const orb = (d.orbitDir || 1) * 52 * d.slowFactor * sdt;
+          latX = perpX * orb; latY = perpY * orb * 0.45;
+        }
+        const moveX = (dx / dist) * sp + sepX * sdt + latX;
+        const moveY = (dy / dist) * sp + sepY * sdt + latY;
         d.x = Math.max(26, Math.min(LOG_W - 26, d.x + moveX));
         d.y += moveY;
-        if (Math.abs(dx) > 3) d.facing = dx >= 0 ? 1 : -1;
+        if (Math.abs(moveX) > 0.35) d.facing = moveX >= 0 ? 1 : -1;
         if ((d.archetype === 'golem' || d.isBoss) && d.y > 40) {
           d.stompCd -= sdt;
           if (d.stompCd <= 0) {
@@ -5250,6 +5626,26 @@
         ctx.beginPath(); ctx.ellipse(0, 0, 5.2, 2.5, 0, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       }
+    } else if (stId === 4) {
+      const leafCnt = Math.max(5, Math.round(13 * atmScale));
+      for (let i = 0; i < leafCnt; i++) {
+        const lx = ((i * 59 + tAtm * 32 + Math.sin(tAtm * 1.6 + i) * 26) % (LOG_W + 40)) - 20;
+        const ly = 160 + ((i * 67 + tAtm * 26) % 640);
+        ctx.save();
+        ctx.translate(lx, ly); ctx.rotate(tAtm * 2.1 + i * 1.1);
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(239, 68, 68, 0.72)' : 'rgba(245, 158, 11, 0.76)';
+        ctx.beginPath(); ctx.ellipse(0, 0, 5.6, 3.0, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    } else if (stId === 5) {
+      const snowCnt = Math.max(6, Math.round(16 * atmScale));
+      for (let i = 0; i < snowCnt; i++) {
+        const sx = ((i * 47 + Math.sin(tAtm * 1.1 + i * 1.7) * 32 + tAtm * 12) % LOG_W + LOG_W) % LOG_W;
+        const sy = 140 + ((i * 53 + tAtm * 30) % 680);
+        const a = 0.42 + 0.35 * Math.sin(tAtm * 2.6 + i);
+        ctx.fillStyle = i % 4 === 0 ? `rgba(103, 232, 249, ${a})` : `rgba(240, 249, 255, ${a})`;
+        ctx.beginPath(); ctx.arc(sx, sy, i % 4 === 0 ? 3.2 : 2.2, 0, Math.PI * 2); ctx.fill();
+      }
     } else {
       const polCnt = Math.max(3, Math.round(6 * atmScale));
       for (let i = 0; i < polCnt; i++) {
@@ -5300,6 +5696,34 @@
       ctx.beginPath(); ctx.ellipse(z.x, z.y, z.r * pulse, z.r * 0.58 * pulse, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     });
+
+    // Vacuum Pull Vortex Fields (herds Swarm Packs inward for Chain-Purify pops!)
+    if (RUN.vortexes && RUN.vortexes.length > 0) {
+      RUN.vortexes.forEach(v => {
+        const p = v.t / v.dur;
+        const alpha = p < 0.12 ? (p / 0.12) : p > 0.78 ? ((1 - p) / 0.22) : 1;
+        const spin = v.t * 6.5;
+        const shrink = 1 - ((v.t * 1.4) % 1);
+        ctx.save();
+        ctx.translate(v.x, v.y);
+        ctx.scale(1, 0.62);
+        ctx.globalAlpha = 0.16 * alpha;
+        ctx.fillStyle = v.color || '#38BDF8';
+        ctx.beginPath(); ctx.arc(0, 0, v.r, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 0.72 * alpha;
+        ctx.strokeStyle = v.color || '#38BDF8';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([12, 8]);
+        ctx.rotate(spin);
+        ctx.beginPath(); ctx.arc(0, 0, v.r * 0.94, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = '#FEF08A';
+        ctx.lineWidth = 2.4;
+        ctx.globalAlpha = 0.82 * alpha * shrink;
+        ctx.beginPath(); ctx.arc(0, 0, Math.max(12, v.r * shrink), 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      });
+    }
 
     // 1b2. Telegraphed Demon Hazard Circles (step or Dash out before fill hits 100%!)
     if (RUN) {
@@ -5368,7 +5792,8 @@
       RUN.demons.forEach(d => {
         if (d.chargeState === 'windup') {
           ctx.save();
-          ctx.strokeStyle = 'rgba(244,63,94,0.85)'; ctx.lineWidth = 22; ctx.lineCap = 'round';
+          ctx.strokeStyle = d.archetype === 'cinder_boar' ? 'rgba(249,115,22,0.88)' : 'rgba(244,63,94,0.85)';
+          ctx.lineWidth = d.archetype === 'cinder_boar' ? 24 : 22; ctx.lineCap = 'round';
           ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.chargeTx, d.chargeTy); ctx.stroke();
           ctx.strokeStyle = '#FDE047'; ctx.lineWidth = 3; ctx.setLineDash([10, 6]);
           ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.chargeTx, d.chargeTy); ctx.stroke();
@@ -5387,10 +5812,10 @@
         }
       });
 
-      // Purple Enemy Gloom Orbs
+      // Purple / Frost Enemy Orbs
       RUN.enemyOrbs.forEach(o => {
         ctx.save();
-        ctx.fillStyle = '#A855F7'; ctx.strokeStyle = '#FDF4FF'; ctx.lineWidth = 2.5;
+        ctx.fillStyle = o.color || '#A855F7'; ctx.strokeStyle = '#FDF4FF'; ctx.lineWidth = 2.5;
         ctx.beginPath(); ctx.arc(o.x, o.y, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.restore();
       });
@@ -6037,27 +6462,120 @@
         ctx.beginPath(); ctx.ellipse(d.x, d.y + 2, sz * 0.32 * shadowScale, sz * 0.10 * shadowScale, 0, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
 
-        const dAnimKey = DEMON_ANIM_SHEETS[d.def.sprite];
-        const dSheet = dAnimKey ? IMGS[dAnimKey] : null;
-        if (dSheet && dSheet.complete && dSheet.naturalWidth >= 512) {
-          const dfIdx = Math.floor(d.walkPhase / Math.PI) % 2;
-          const dw = dSheet.naturalWidth / 2, dh = dSheet.naturalHeight;
+        if (d.def.proc) {
           ctx.save();
-          ctx.translate(d.x, d.y - hop * 0.55);
-          ctx.rotate(lean * 0.45);
+          ctx.translate(d.x, d.y - hop);
+          ctx.rotate(lean * 0.75);
           ctx.scale(d.facing * d.sx * gaitSx, d.sy * gaitSy);
-          const flashSheet = d.hitFlash > 0 ? (getHitFlashCanvas(dAnimKey, '#FFFDF5') || dSheet) : dSheet;
-          ctx.drawImage(flashSheet, dfIdx * dw, 0, dw, dh, -sz * 0.54, -sz * 0.90, sz * 1.08, sz * 1.08);
+          const r = sz * 0.44;
+          const flash = d.hitFlash > 0;
+          const ink = '#141418';
+          ctx.lineWidth = 2.6;
+          ctx.strokeStyle = ink;
+          ctx.lineJoin = 'round';
+          if (d.def.proc === 'bramble') {
+            // Spiky cute-grumpy forest fuzzball with sprout
+            ctx.fillStyle = flash ? '#FFFDF5' : '#4D7C0F';
+            ctx.beginPath();
+            for (let k = 0; k < 10; k++) {
+              const a = (k / 10) * Math.PI * 2;
+              const rad = k % 2 === 0 ? r * 1.15 : r * 0.82;
+              const px = Math.cos(a) * rad, py = -r * 0.92 + Math.sin(a) * rad;
+              if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = flash ? '#FFFDF5' : '#84CC16';
+            ctx.beginPath(); ctx.arc(0, -r * 0.92, r * 0.74, 0, Math.PI * 2); ctx.fill();
+            // Cute grumpy brows + eyes
+            ctx.fillStyle = ink;
+            ctx.beginPath(); ctx.arc(-r * 0.28, -r * 0.92, 2.6, 0, Math.PI * 2); ctx.arc(r * 0.28, -r * 0.92, 2.6, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(-r * 0.45, -r * 1.18); ctx.lineTo(-r * 0.10, -r * 1.05); ctx.moveTo(r * 0.45, -r * 1.18); ctx.lineTo(r * 0.10, -r * 1.05); ctx.stroke();
+          } else if (d.def.proc === 'moth') {
+            // Crescent moon-wing moth
+            const flap = Math.sin(d.walkPhase * 1.4) * 0.24;
+            ctx.fillStyle = flash ? '#FFFDF5' : '#38BDF8';
+            ctx.beginPath(); ctx.ellipse(-r * 0.72, -r * 1.05, r * 0.65, r * 0.44, -0.35 + flap, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.ellipse(r * 0.72, -r * 1.05, r * 0.65, r * 0.44, 0.35 - flap, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = flash ? '#FFFDF5' : '#1E293B';
+            ctx.beginPath(); ctx.ellipse(0, -r * 0.96, r * 0.48, r * 0.66, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#FEF08A';
+            ctx.beginPath(); ctx.arc(-r * 0.18, -r * 1.04, 2.6, 0, Math.PI * 2); ctx.arc(r * 0.18, -r * 1.04, 2.6, 0, Math.PI * 2); ctx.fill();
+          } else if (d.def.proc === 'gremlin') {
+            // Cheeky gold-lantern gremlin
+            ctx.fillStyle = flash ? '#FFFDF5' : '#4338CA';
+            ctx.beginPath(); ctx.arc(0, -r * 0.92, r * 0.78, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            // Pointy ears
+            ctx.beginPath(); ctx.moveTo(-r * 0.55, -r * 1.35); ctx.lineTo(-r * 1.15, -r * 1.55); ctx.lineTo(-r * 0.72, -r * 0.95); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(r * 0.55, -r * 1.35); ctx.lineTo(r * 1.15, -r * 1.55); ctx.lineTo(r * 0.72, -r * 0.95); ctx.closePath(); ctx.fill(); ctx.stroke();
+            // Glowing lantern orb in hand
+            ctx.fillStyle = '#FBBF24';
+            ctx.beginPath(); ctx.arc(r * 0.78, -r * 0.65, r * 0.36, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#FEF08A';
+            ctx.beginPath(); ctx.arc(-r * 0.24, -r * 0.96, 2.7, 0, Math.PI * 2); ctx.arc(r * 0.24, -r * 0.96, 2.7, 0, Math.PI * 2); ctx.fill();
+          } else if (d.def.proc === 'cinder_boar') {
+            // Blazing amber-crimson horned charger boar
+            ctx.fillStyle = flash ? '#FFFDF5' : '#EA580C';
+            ctx.beginPath(); ctx.ellipse(0, -r * 0.88, r * 1.08, r * 0.82, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            // Flame mane
+            ctx.fillStyle = '#FACC15';
+            ctx.beginPath(); ctx.moveTo(-r * 0.55, -r * 1.48); ctx.lineTo(0, -r * 1.98); ctx.lineTo(r * 0.55, -r * 1.48); ctx.closePath(); ctx.fill(); ctx.stroke();
+            // Ivory tusks
+            ctx.fillStyle = '#FFFBEB';
+            ctx.beginPath(); ctx.moveTo(r * 0.55, -r * 0.62); ctx.lineTo(r * 1.05, -r * 0.98); ctx.lineTo(r * 0.76, -r * 0.42); ctx.closePath(); ctx.fill(); ctx.stroke();
+            // Angry glowing eyes
+            ctx.fillStyle = '#FEF08A';
+            ctx.beginPath(); ctx.arc(-r * 0.16, -r * 0.94, 3.0, 0, Math.PI * 2); ctx.arc(r * 0.34, -r * 0.94, 3.0, 0, Math.PI * 2); ctx.fill();
+          } else if (d.def.proc === 'sproutling' || d.def.proc === 'mini_sprout') {
+            // Acorn Sproutling (splitter) & Mini-Sprout
+            const isMini = d.def.proc === 'mini_sprout';
+            ctx.fillStyle = flash ? '#FFFDF5' : (isMini ? '#FDE047' : '#D97706');
+            ctx.beginPath(); ctx.arc(0, -r * 0.82, r * 0.82, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            // Acorn cap
+            ctx.fillStyle = flash ? '#FFFDF5' : '#78350F';
+            ctx.beginPath(); ctx.ellipse(0, -r * 1.38, r * 0.88, r * 0.42, 0, Math.PI, Math.PI * 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+            // Leaf sprout on top
+            ctx.fillStyle = '#84CC16';
+            ctx.beginPath(); ctx.ellipse(r * 0.25, -r * 1.82, r * 0.36, r * 0.18, -0.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = ink;
+            ctx.beginPath(); ctx.arc(-r * 0.26, -r * 0.82, 2.4, 0, Math.PI * 2); ctx.arc(r * 0.26, -r * 0.82, 2.4, 0, Math.PI * 2); ctx.fill();
+          } else if (d.def.proc === 'frost_wisp') {
+            // Crystalline floating Frost Wisp
+            ctx.fillStyle = flash ? '#FFFDF5' : '#38BDF8';
+            ctx.beginPath();
+            ctx.moveTo(0, -r * 1.95);
+            ctx.lineTo(r * 0.84, -r * 0.98);
+            ctx.lineTo(0, -r * 0.12);
+            ctx.lineTo(-r * 0.84, -r * 0.98);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#E0F2FE';
+            ctx.beginPath(); ctx.arc(0, -r * 1.02, r * 0.42, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#0F172A';
+            ctx.beginPath(); ctx.arc(-r * 0.20, -r * 1.02, 2.4, 0, Math.PI * 2); ctx.arc(r * 0.20, -r * 1.02, 2.4, 0, Math.PI * 2); ctx.fill();
+          }
           ctx.restore();
         } else {
-          const sp = d.hitFlash > 0 ? (getHitFlashCanvas(d.def.sprite) || IMGS[d.def.sprite]) : IMGS[d.def.sprite];
-          if (sp && (sp.complete || sp instanceof HTMLCanvasElement)) {
+          const dAnimKey = DEMON_ANIM_SHEETS[d.def.sprite];
+          const dSheet = dAnimKey ? IMGS[dAnimKey] : null;
+          if (dSheet && dSheet.complete && dSheet.naturalWidth >= 512) {
+            const dfIdx = Math.floor(d.walkPhase / Math.PI) % 2;
+            const dw = dSheet.naturalWidth / 2, dh = dSheet.naturalHeight;
             ctx.save();
-            ctx.translate(d.x, d.y - hop);
-            ctx.rotate(lean);
+            ctx.translate(d.x, d.y - hop * 0.55);
+            ctx.rotate(lean * 0.45);
             ctx.scale(d.facing * d.sx * gaitSx, d.sy * gaitSy);
-            ctx.drawImage(sp, -sz / 2, -sz * 0.88, sz, sz);
+            const flashSheet = d.hitFlash > 0 ? (getHitFlashCanvas(dAnimKey, '#FFFDF5') || dSheet) : dSheet;
+            ctx.drawImage(flashSheet, dfIdx * dw, 0, dw, dh, -sz * 0.54, -sz * 0.90, sz * 1.08, sz * 1.08);
             ctx.restore();
+          } else {
+            const sp = d.hitFlash > 0 ? (getHitFlashCanvas(d.def.sprite) || IMGS[d.def.sprite]) : IMGS[d.def.sprite];
+            if (sp && (sp.complete || sp instanceof HTMLCanvasElement)) {
+              ctx.save();
+              ctx.translate(d.x, d.y - hop);
+              ctx.rotate(lean);
+              ctx.scale(d.facing * d.sx * gaitSx, d.sy * gaitSy);
+              ctx.drawImage(sp, -sz / 2, -sz * 0.88, sz, sz);
+              ctx.restore();
+            }
           }
         }
         // Golden Purification Meter above demon
@@ -7461,7 +7979,7 @@
         </div>`;
       } else {
         mobHtml += `<div class="squad-slot"><span class="slot-empty-icon">${i === 0 ? 'Lead' : 'Ally'}</span></div>`;
-        deskHtml += `<div class="studio-squad-empty">${i === 0 ? 'Playable Lead Slot' : 'Auto Partner Slot (Unlocks Wave 12)'}</div>`;
+        deskHtml += `<div class="studio-squad-empty">${i === 0 ? 'Playable Lead Slot' : 'Auto Partner Slot (Unlocks Wave 5)'}</div>`;
       }
     }
     // v6.3.1 Compact Picked Skills Icon + Level Tray
@@ -7623,7 +8141,7 @@
     if (bestEl) {
       if (SAVE.selectedMode === 'bossrush') bestEl.textContent = `Boss Rush Best · ${SAVE.bestBossRush || 0} / 10 (2× Rewards)`;
       else if (SAVE.selectedMode === 'endless') bestEl.textContent = `Endless Best Wave · ${SAVE.bestEndless || 0}`;
-      else bestEl.textContent = `Best Wave · ${SAVE.bestWave[SAVE.selectedStage] || 0} / 30`;
+      else bestEl.textContent = `Best Wave · ${Math.min(12, SAVE.bestWave[SAVE.selectedStage] || 0)} / 12 · ${(SAVE.stars && SAVE.stars[SAVE.selectedStage]) || 0} / 3 ★`;
     }
   }
   document.querySelectorAll('.mode-pill-btn').forEach(b => {
@@ -7666,7 +8184,7 @@
 
   document.getElementById('btn-blitz').addEventListener('click', () => {
     const best = SAVE.bestWave[SAVE.selectedStage] || 0;
-    if (best < 10) { showToast('Reach Wave 10 to unlock free Blitz!'); return; }
+    if (best < 6) { showToast('Reach Wave 6 to unlock free Blitz!'); return; }
     const g = best * 8, l = Math.floor(best / 5);
     SAVE.gold += g; SAVE.lotus += l;
     AudioFX.levelUp(); persistSave(); syncCurrencies();
@@ -7938,7 +8456,7 @@
         if (!parsed || typeof parsed !== 'object' || !parsed.heroes) throw new Error('Invalid save format');
         const base = defaultSave();
         const merged = Object.assign({}, base, parsed);
-        ['statue', 'heroes', 'chests', 'bestWave', 'runes', 'codex', 'mastery'].forEach(k => {
+        ['statue', 'heroes', 'chests', 'bestWave', 'stars', 'runes', 'codex', 'mastery'].forEach(k => {
           if (parsed[k] && typeof parsed[k] === 'object') merged[k] = Object.assign({}, base[k], parsed[k]);
         });
         SAVE = merged;

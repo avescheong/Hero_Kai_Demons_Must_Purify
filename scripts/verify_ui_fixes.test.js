@@ -90,3 +90,17 @@ test('JS uses PYTHONIA_PETS for Spirit Egg hatch and RUN.s1Cd for combo_star coo
   assert.ok(js.includes('RUN.s1Cd = 0;'), 'combo_star pickup must reset primary skill cooldown via RUN.s1Cd');
 });
 
+test('Phase 1: Illustrated 5-Biome World Map, 12-Wave Story Arc, Chain-Purify & Vacuum Pull are wired', () => {
+  const mapIds = ['world-map-stage', 'world-map-trail', 'world-map-nodes', 'world-map-stars-total', 'stage-biome-trait', 'stage-native-mobs', 'stage-lock-note'];
+  for (const id of mapIds) {
+    assert.ok(html.includes(`id="${id}"`), `Missing World Map DOM id: ${id}`);
+  }
+  assert.ok(html.includes('Wave 0 / 12') && html.includes('Story · 12W'), 'HTML must display 12-wave Story mode');
+  assert.ok(js.includes('world_map_sanctuary') && js.includes('map_stage4_amber_shrine') && js.includes('map_stage5_frost_peak'), 'JS must register World Map and Stage 4/5 biome assets');
+  assert.ok(js.includes('function renderWorldMap'), 'renderWorldMap helper must exist');
+  assert.ok(js.includes('RUN.vortexes.push') && js.includes('computeChainPurifySpec'), 'Vacuum Vortex pulls and Chain-Purify domino explosions must be wired');
+  assert.ok(js.includes('Auto Partner Slot (Unlocks Wave 5)'), 'Auto Partner unlock must be aligned to Wave 5');
+  assert.ok(js.includes('cinder_boar') && js.includes('frost_wisp') && js.includes('bramble'), 'Biome-native monster archetypes must exist');
+});
+
+

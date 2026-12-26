@@ -113,6 +113,18 @@
     // Threat index displayed cleanly on HUD (relative to stage baseline)
     const threatMult = +(skillHpMult * timeHpMult).toFixed(2);
 
+    // Swarm Pack orchestration — tight, snappy crowds that feel incredible to Vacuum & Chain-Purify!
+    const biomeTraitId = (opts && opts.biomeTraitId) || null;
+    const isSwarmWave = mode !== 'bossrush' && (wave === 3 || wave === 5 || wave === 7 || wave === 9 || wave === 11 || (wave > 12 && wave % 2 === 1));
+    let swarmPackCount = mode === 'bossrush'
+      ? 1
+      : (wave === 1 ? 1 : wave === 2 ? 1 : wave === 9 ? 5 : isSwarmWave ? Math.min(5, 2 + Math.floor(wave / 3)) : Math.min(3, 1 + Math.floor(wave / 4)));
+    let swarmPackSize = wave <= 2 ? 4 : Math.min(8, 5 + Math.floor(wave / 3));
+    if (biomeTraitId === 'harvest_gust') {
+      swarmPackSize = Math.min(10, Math.round(swarmPackSize * 1.25));
+      swarmPackCount += 1;
+    }
+
     return {
       score,
       hpMult: +hpMult.toFixed(3),
@@ -123,8 +135,182 @@
       spawnCd: +spawnCd.toFixed(3),
       burstCount,
       eliteRatio: +eliteRatio.toFixed(3),
-      waveBreatherSec: wave <= 2 ? 2.1 : 1.75,
+      waveBreatherSec: wave <= 2 ? 1.8 : 1.45,
+      isSwarmWave,
+      swarmPackCount,
+      swarmPackSize,
     };
+  }
+
+  const STORY_MAX_WAVES = 12;
+  const STORY_CHEST_WAVES = [4, 8, 12];
+  const PARTNER_UNLOCK_WAVE = 5;
+
+  /**
+   * Build a wave spawn queue blending biome-native mobs, tight Swarm Packs
+   * (snappy HP, lane-clustered for Vacuum Pull & Chain-Purify combos), and W6/W12 bosses.
+   */
+  function buildWaveSpawnPlan(opts) {
+    const wave = Math.max(1, Math.floor(Number(opts && opts.wave) || 1));
+    const mode = (opts && opts.mode) || 'story';
+    const stage = (opts && opts.stage) || {
+      id: 1,
+      pool: ['boar', 'imp', 'bat', 'golem'],
+      swarmType: 'bramble',
+      midBoss: 'golem',
+      finalBoss: 'grumble',
+      biomeTraitId: null,
+    };
+    const dir = (opts && opts.dir) || computeAdaptiveDirector({ wave, mode, biomeTraitId: stage.biomeTraitId });
+    const rng = (opts && opts.rng) || Math.random;
+    const pool = Array.isArray(stage.pool) && stage.pool.length ? stage.pool : ['boar', 'imp'];
+    const swarmType = stage.swarmType || pool[0] || 'imp';
+    const q = [];
+    const hpScale = dir.hpMult;
+    const spdScale = dir.spdMult;
+    const eliteStep = dir.eliteRatio > 0 ? Math.max(3, Math.round(1 / dir.eliteRatio)) : 999;
+
+    let banner = '';
+    const pushSwarmPack = (packIdx, size) => {
+      // Pick one clean vertical lane per pack so the critters march in a juicy, readable huddle!
+      const lanes = [125, 270, 415, 195, 345];
+      const clusterX = lanes[(packIdx + wave) % lanes.length] + (rng() - 0.5) * 44;
+      for (let s = 0; s < size; s++) {
+        q.push({
+          type: swarmType,
+          hpMult: +(hpScale * 0.42).toFixed(3),
+          spdMult: +(spdScale * 1.12).toFixed(3),
+          isSwarm: true,
+          isElite: false,
+          clusterX: Math.max(76, Math.min(464, Math.round(clusterX + (rng() - 0.5) * 58))),
+          packId: packIdx,
+        });
+      }
+    };
+
+    if (mode === 'bossrush') {
+      const bossCycle = ['golem', stage.midBoss || 'grumble', stage.finalBoss || 'empress'];
+      const bType = bossCycle[(wave - 1) % bossCycle.length];
+      q.push({ type: bType, hpMult: +(hpScale * (1.22 + wave * 0.10)).toFixed(3), isBoss: true, spdMult: spdScale });
+      pushSwarmPack(0, Math.max(4, dir.swarmPackSize || 5));
+      for (let i = 0; i < Math.max(4, Math.round(dir.count * 0.7)); i++) {
+        q.push({ type: pool[i % pool.length], hpMult: hpScale, isElite: i % 3 === 0, spdMult: spdScale });
+      }
+      banner = `BOSS RUSH ${wave}/10! 2x Rewards!`;
+    } else if (
+      (mode === 'story' && (wave === 6 || wave === 12)) ||
+      (mode === 'endless' && wave % 6 === 0)
+    ) {
+      const isFinal = (mode === 'story' && wave === 12) || (mode === 'endless' && wave % 12 === 0);
+      const bType = isFinal ? (stage.finalBoss || 'grumble') : (stage.midBoss || 'golem');
+      const bossHpMult = isFinal ? 1.72 : 1.48;
+      q.push({ type: bType, hpMult: +(hpScale * bossHpMult).toFixed(3), isBoss: true, spdMult: spdScale });
+      // Boss arrives with escort swarm packs for juicy Chain-Purify splash!
+      pushSwarmPack(0, dir.swarmPackSize || 5);
+      const coreCount = Math.max(5, Math.round(dir.count * 0.72));
+      for (let i = 0; i < coreCount; i++) {
+        q.push({ type: pool[i % pool.length], hpMult: hpScale, isElite: i % 4 === 0, spdMult: spdScale });
+      }
+      pushSwarmPack(1, Math.max(4, (dir.swarmPackSize || 5) - 1));
+      banner = isFinal
+        ? `FINAL BOSS — WAVE ${wave}! Break its shield with Sun Orbs!`
+        : `MID-BOSS — WAVE ${wave}! Break its shield for massive XP!`;
+    } else {
+      const coreCount = Math.max(5, Math.round(dir.count * (dir.isSwarmWave ? 0.72 : 0.86)));
+      const packs = Math.max(1, dir.swarmPackCount || 1);
+      const packSize = Math.max(4, dir.swarmPackSize || 5);
+      const insertEvery = Math.max(2, Math.floor(coreCount / packs));
+      let packsAdded = 0;
+
+      for (let i = 0; i < coreCount; i++) {
+        if (packsAdded < packs && (i === 1 || (i > 1 && i % insertEvery === 0))) {
+          pushSwarmPack(packsAdded, packSize);
+          packsAdded++;
+        }
+        const poolLimit = wave === 1 ? 2 : (wave === 2 ? 3 : pool.length);
+        const type = pool[i % Math.min(poolLimit, pool.length)];
+        const isElite = wave >= 2 && (type === 'golem' || (i > 0 && i % eliteStep === 0));
+        q.push({ type, hpMult: +(hpScale * (isElite ? 1.42 : 1)).toFixed(3), isElite, spdMult: spdScale });
+      }
+      while (packsAdded < packs) {
+        pushSwarmPack(packsAdded, packSize);
+        packsAdded++;
+      }
+      if (wave === 9) {
+        banner = 'MEGA SWARM STAMPEDE! Gather & Chain-Purify!';
+      } else if (dir.isSwarmWave) {
+        banner = `SWARM SURGE — WAVE ${wave}! Pop packs for Chain-Purify!`;
+      }
+    }
+
+    return {
+      queue: q,
+      banner,
+      swarmTotal: q.filter(e => e.isSwarm).length,
+      isBossWave: q.some(e => e.isBoss),
+    };
+  }
+
+  /**
+   * Pure Chain-Purify domino blast calculator:
+   * - Hard-capped at 3 hops (0, 1, 2) so crowds explode gloriously without infinite recursion.
+   * - Boosted radius in Realm 3 (Sacred Echo) and during Golden Fever!
+   */
+  function computeChainPurifySpec(opts) {
+    const hop = Math.max(0, Math.floor(Number(opts && opts.hop) || 0));
+    const maxHops = 3;
+    if (hop >= maxHops) {
+      return { canChain: false, hop, maxHops, radius: 0, damage: 0, feverBonus: 0 };
+    }
+    const baseKillPower = Math.max(12, Number(opts && opts.killPower) || 28);
+    const isSwarm = !!(opts && opts.isSwarm);
+    const biomeTraitId = (opts && opts.biomeTraitId) || null;
+    const feverActive = !!(opts && opts.feverActive);
+
+    let radius = isSwarm ? 86 : 94;
+    if (biomeTraitId === 'sacred_echo') radius = Math.round(radius * 1.18);
+    if (feverActive) radius += 14;
+    radius = Math.max(60, Math.round(radius - hop * 6));
+
+    const decay = 0.46 * Math.pow(0.78, hop);
+    const damage = Math.max(10, Math.round(baseKillPower * decay));
+    const feverBonus = +(isSwarm ? 1.1 : 1.7).toFixed(2);
+
+    return {
+      canChain: true,
+      hop,
+      nextHop: hop + 1,
+      maxHops,
+      radius,
+      damage,
+      feverBonus,
+    };
+  }
+
+  /**
+   * Evaluate 1-3 World Map Star Rating upon clearing a Story Realm:
+   * 3★ >= 85% Statue HP | 2★ >= 60% Statue HP | 1★ Cleared | 0★ Not cleared
+   */
+  function evaluateStageStars(waveCleared, maxWaves, hpRatio) {
+    const target = Math.max(1, Number(maxWaves) || STORY_MAX_WAVES);
+    if ((Number(waveCleared) || 0) < target) return 0;
+    const ratio = Math.max(0, Math.min(1, Number(hpRatio) || 0));
+    if (ratio >= 0.85) return 3;
+    if (ratio >= 0.60) return 2;
+    return 1;
+  }
+
+  /**
+   * Determine whether a World Map Realm (1..5) is unlocked.
+   * Realm 1 is always open; Realm N unlocks when Realm N-1 reaches Wave 12 or >= 1 Star.
+   */
+  function isRealmUnlocked(realmId, bestWaveMap, starsMap) {
+    const id = Math.max(1, Math.floor(Number(realmId) || 1));
+    if (id <= 1) return true;
+    const prevId = id - 1;
+    const prevBest = (bestWaveMap && Number(bestWaveMap[prevId])) || 0;
+    const prevStars = (starsMap && Number(starsMap[prevId])) || 0;
+    return prevBest >= STORY_MAX_WAVES || prevStars >= 1;
   }
 
   /**
@@ -375,8 +561,8 @@
     if (mode === 'bossrush') {
       if (wave !== 2 && wave !== 5 && wave !== 8) return null;
     } else {
-      // Trigger on Wave 2, 4, 6, 8, 12, 14... (skip major boss waves 10/20/30)
-      if (wave < 2 || wave % 2 !== 0 || wave % 10 === 0) return null;
+      // Trigger on Wave 2, 4, 8, 10... (skip boss waves 6, 12, 18, 24...)
+      if (wave < 2 || wave % 2 !== 0 || wave % 6 === 0) return null;
     }
 
     // Wave 2 spotlights the interactive Fragile Spirit Egg protection & hatching event!
@@ -550,9 +736,16 @@
   }
 
   return {
+    STORY_MAX_WAVES,
+    STORY_CHEST_WAVES,
+    PARTNER_UNLOCK_WAVE,
     xpNeededForLevel,
     computeSkillPowerScore,
     computeAdaptiveDirector,
+    buildWaveSpawnPlan,
+    computeChainPurifySpec,
+    evaluateStageStars,
+    isRealmUnlocked,
     curateDraftOptions,
     pickWaveTwist,
     stepSpiritEgg,

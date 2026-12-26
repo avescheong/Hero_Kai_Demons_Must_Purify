@@ -40,8 +40,8 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
           </button>
         </div>
-        <div class="wave-title" id="hud-wave">Wave 0 / 30</div>
-        <div class="wave-title hud-stage-lbl" id="hud-stage">Stage 1</div>
+        <div class="wave-title" id="hud-wave">Wave 0 / 12</div>
+        <div class="wave-title hud-stage-lbl" id="hud-stage">Realm 1</div>
       </div>
 
       <!-- Dual Micro-Bars: XP + Fever -->
@@ -185,31 +185,45 @@
       </div>
 
       <div class="home-content" id="home-content">
-        <!-- TAB 1: BATTLE -->
+        <!-- TAB 1: WORLD MAP & BATTLE -->
         <div class="home-tab-pane active" id="tab-battle">
           <div class="stage-card-wrap">
-            <!-- Stage Pedestal Showcase -->
-            <div class="boss-pedestal-stage">
-              <div class="pedestal-halo" aria-hidden="true"></div>
-              <img id="home-pedestal-img" class="pedestal-img" alt="Sanctuary Stone Pedestal">
-              <img id="home-boss-img" class="boss-img" alt="Stage Boss">
+            <!-- Illustrated 5-Biome Sanctuary World Map -->
+            <div class="world-map-stage" id="world-map-stage" aria-label="Sanctuary Five-Realm World Map">
+              <img src="assets/world_map_sanctuary.jpg" alt="Illustrated Sanctuary Five-Realm Continent Map" class="world-map-bg" referrerpolicy="no-referrer">
+              <div class="world-map-header">
+                <span class="world-map-title">Sanctuary Realms</span>
+                <span class="world-map-stars" id="world-map-stars-total" aria-label="Total World Map Stars">0 / 15 ★</span>
+              </div>
+              <svg class="world-map-trail" id="world-map-trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+              <div class="world-map-nodes" id="world-map-nodes" role="group" aria-label="Select a Realm"></div>
             </div>
 
-            <!-- Archival Stage Card -->
-            <div class="stage-comic-card">
+            <!-- Compact Archival Realm Briefing Card -->
+            <div class="stage-comic-card realm-briefing-card">
               <div class="stage-nav-row">
-                <button class="stage-arrow-btn" id="btn-stage-prev" aria-label="Previous Stage">
+                <button class="stage-arrow-btn" id="btn-stage-prev" aria-label="Previous Realm">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
                 </button>
-                <div class="stage-title-group">
-                  <div class="stage-title-main" id="stage-card-title">Stage 1</div>
-                  <div class="stage-title-sub" id="stage-card-name">Sunlit Meadow</div>
+                <div class="realm-head-mid">
+                  <div class="realm-boss-badge">
+                    <img id="home-boss-img" class="realm-boss-thumb" src="assets/lord_grumble.webp" alt="Realm Boss">
+                  </div>
+                  <div class="stage-title-group">
+                    <div class="stage-title-main" id="stage-card-title">Realm 1</div>
+                    <div class="stage-title-sub" id="stage-card-name">Sunlit Meadow</div>
+                  </div>
                 </div>
-                <button class="stage-arrow-btn" id="btn-stage-next" aria-label="Next Stage">
+                <button class="stage-arrow-btn" id="btn-stage-next" aria-label="Next Realm">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
                 </button>
               </div>
-              <div class="stage-best-row" id="stage-card-best">Best Wave: 0 / 30</div>
+              <div class="realm-meta-lines">
+                <div class="realm-trait-line" id="stage-biome-trait">Morning Dew · +12% MP Regen</div>
+                <div class="realm-mobs-line" id="stage-native-mobs">Swarm: Bramble Puff · Grump Boar · Sulk Imp</div>
+              </div>
+              <div class="stage-best-row" id="stage-card-best">Best Wave · 0 / 12 · 0 / 3 ★</div>
+              <div class="realm-lock-note" id="stage-lock-note" style="display:none;"></div>
               <div class="chest-row" id="stage-chests-row"></div>
             </div>
 
@@ -225,7 +239,7 @@
 
             <!-- Connected Mode Segmented Control -->
             <div class="mode-pill-row" role="tablist" aria-label="Game Mode">
-              <button class="mode-pill-btn active" id="mode-btn-story" role="tab" aria-selected="true" data-mode="story" aria-label="Story Mode 30 Waves">Story</button>
+              <button class="mode-pill-btn active" id="mode-btn-story" role="tab" aria-selected="true" data-mode="story" aria-label="Story Mode 12 Waves">Story · 12W</button>
               <button class="mode-pill-btn" id="mode-btn-bossrush" role="tab" aria-selected="false" data-mode="bossrush" aria-label="Boss Rush Mode">Boss Rush</button>
               <button class="mode-pill-btn" id="mode-btn-endless" role="tab" aria-selected="false" data-mode="endless" aria-label="Endless Mode">Endless</button>
             </div>
@@ -238,7 +252,7 @@
 
             <!-- Primary Launch Row -->
             <div class="battle-action-bar">
-              <button class="side-action-btn" id="btn-blitz" title="Instant Reward Sweep (Unlocks at Wave 10)">
+              <button class="side-action-btn" id="btn-blitz" title="Instant Reward Sweep (Unlocks at Wave 6)">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>
                 <span class="side-action-lbl">Blitz</span>
               </button>
@@ -310,7 +324,7 @@
         <div class="home-tab-pane" id="tab-rune">
           <div class="archival-panel">
             <div class="panel-heading">Faction Resonance Runes</div>
-            <div class="panel-subcopy" id="rune-unlock-note">Reach Wave 10 on Stage 1 to awaken global Faction Runes.</div>
+            <div class="panel-subcopy" id="rune-unlock-note">Reach Wave 6 on Realm 1 to awaken global Faction Runes.</div>
           </div>
           <div id="rune-list" class="upgrade-stack"></div>
         </div>
@@ -519,7 +533,7 @@
           </div>
           <div class="metric-cell">
             <span class="metric-label">Active Wave</span>
-            <strong class="metric-value cyan" id="desk-wave">0 / 30</strong>
+            <strong class="metric-value cyan" id="desk-wave">0 / 12</strong>
           </div>
           <div class="metric-cell">
             <span class="metric-label">Sanctuary HP</span>
